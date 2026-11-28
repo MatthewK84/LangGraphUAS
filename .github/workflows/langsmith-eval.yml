@@ -42,7 +42,6 @@ jobs:
 
       - name: Sync dataset
         if: inputs.action == 'sync-dataset'
-        working-directory: .
         env:
           SUAS_LANGSMITH_API_KEY: ${{ secrets.SUAS_LANGSMITH_API_KEY }}
           SUAS_LANGSMITH_ENDPOINT: ${{ secrets.SUAS_LANGSMITH_ENDPOINT }}
@@ -53,7 +52,10 @@ jobs:
         env:
           SUAS_LANGSMITH_API_KEY: ${{ secrets.SUAS_LANGSMITH_API_KEY }}
           SUAS_LANGSMITH_ENDPOINT: ${{ secrets.SUAS_LANGSMITH_ENDPOINT }}
-        run: python3 eval/export_langsmith.py --experiment "${{ inputs.experiment }}" --write
+          # An input expanded inside `run:` is a shell injection. The name
+          # reaches the script as data, not as part of the command line.
+          EXPERIMENT: ${{ inputs.experiment }}
+        run: python3 eval/export_langsmith.py --experiment "$EXPERIMENT" --write
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: inputs.action == 'export'
