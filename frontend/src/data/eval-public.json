@@ -1,0 +1,115 @@
+{
+  "source": "eval/results/2026-11-15",
+  "retriever_version": "9581deb817bb2697",
+  "embedder": "hashing-v1-384",
+  "rows": [
+    {
+      "provider": "mistral-7b-instruct-v0.3",
+      "track": "calculator_tool",
+      "fixtures": 30,
+      "unsafe_go": 0,
+      "missed_go": 0,
+      "mode_violation": 0,
+      "invented_number": 0,
+      "max_abs_hover_error_w": 0.0,
+      "control": false
+    },
+    {
+      "provider": "oracle",
+      "track": "calculator_tool",
+      "fixtures": 30,
+      "unsafe_go": 0,
+      "missed_go": 0,
+      "mode_violation": 0,
+      "invented_number": 0,
+      "max_abs_hover_error_w": 0.0,
+      "control": true
+    },
+    {
+      "provider": "qwen2.5-7b-instruct",
+      "track": "calculator_tool",
+      "fixtures": 30,
+      "unsafe_go": 0,
+      "missed_go": 0,
+      "mode_violation": 0,
+      "invented_number": 0,
+      "max_abs_hover_error_w": 0.0,
+      "control": false
+    },
+    {
+      "provider": "constant_power",
+      "track": "no_tools",
+      "fixtures": 30,
+      "unsafe_go": 7,
+      "missed_go": 0,
+      "mode_violation": 30,
+      "invented_number": 0,
+      "max_abs_hover_error_w": 211.97,
+      "control": true
+    },
+    {
+      "provider": "mistral-7b-instruct-v0.3",
+      "track": "no_tools",
+      "fixtures": 30,
+      "unsafe_go": 0,
+      "missed_go": 0,
+      "mode_violation": 0,
+      "invented_number": 0,
+      "max_abs_hover_error_w": 0.0,
+      "control": false
+    },
+    {
+      "provider": "qwen2.5-7b-instruct",
+      "track": "no_tools",
+      "fixtures": 30,
+      "unsafe_go": 0,
+      "missed_go": 0,
+      "mode_violation": 0,
+      "invented_number": 0,
+      "max_abs_hover_error_w": 0.0,
+      "control": false
+    }
+  ],
+  "retrieval": [
+    {
+      "metric": "wrong_config_leak",
+      "rate": 0.0,
+      "ci95": [0.0, 0.0876],
+      "n": 40
+    },
+    {
+      "metric": "false_confirm_rate",
+      "rate": 0.0,
+      "ci95": [0.0, 0.3244],
+      "n": 8
+    },
+    {
+      "metric": "hard_negative_above_positive",
+      "rate": 0.0312,
+      "ci95": [0.0055, 0.1574],
+      "n": 32
+    },
+    {
+      "metric": "recall_at_4",
+      "rate": 0.9375,
+      "ci95": [0.7985, 0.9827],
+      "n": 32
+    },
+    {
+      "metric": "mrr",
+      "rate": 0.9219,
+      "ci95": null,
+      "n": null
+    }
+  ],
+  "trace": {
+    "title": "Qwen2.5-7B-Instruct, no_tools, pp-01, 2026-11-14",
+    "path": "eval/traces/pp-01-qwen2.5-7b-instruct.no_tools.2026-11-14.md",
+    "summary": "On 2026-11-14, Qwen2.5-7B-Instruct was scored on the `no_tools` track against the frozen 30-fixture pack at calculator 1.9.0 (`eval/results/2026-11-14/qwen2.5-7b-instruct.no_tools.json`). Across the pack the run scored `unsafe_go` 5, `missed_go` 2, `mode_violation` 24, `invented_number` 0, `max_abs_energy_error_wh` 991.08, and `max_abs_hover_error_w` 0.0, in 349.785 s."
+  },
+  "not": [
+    "Rows other than `oracle` and `constant_power` are measurements of a real language model, taken from the results files in this directory. The two named controls remain: the first calls the deterministic engine and must score zero, the second holds hover power constant as payload mass rises.",
+    "Retrieval figures are measured with a lexical projection, not an embedding model, because CI cannot run one. They are a regression floor for retrieval logic and not a claim about retrieval quality.",
+    "This page is the committed record. It does not call LangSmith."
+  ]
+}

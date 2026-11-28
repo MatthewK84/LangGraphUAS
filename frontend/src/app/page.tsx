@@ -6,6 +6,7 @@
 // within two minutes. Tier 2 (analyst) density, dark theme. See
 // docs/ui-standard.md.
 
+import Link from "next/link";
 import { useState } from "react";
 import type { JSX } from "react";
 
@@ -35,11 +36,14 @@ function TopBar(): JSX.Element {
     <header className="flex h-topbar shrink-0 items-center justify-between border-b border-line bg-panel px-3">
       <div className="flex items-baseline gap-3">
         <h1 className="text-lg font-semibold text-fg">sUAS Mission Planner</h1>
-        <span className="text-sm text-fg-muted">
-          Deterministic calculator, operator-signed
-        </span>
+        <span className="text-sm text-fg-muted">Deterministic calculator, operator-signed</span>
       </div>
-      <UtcClock />
+      <div className="flex items-center gap-3">
+        <Link href="/eval" className="text-sm text-fg-muted">
+          Eval record
+        </Link>
+        <UtcClock />
+      </div>
     </header>
   );
 }
@@ -98,9 +102,7 @@ export default function MissionPlanner(): JSX.Element {
   return (
     <div className="flex h-screen min-w-shell flex-col overflow-hidden bg-app text-fg">
       <TopBar />
-      <AdvisoryBanner
-        notice={advisoryNotice(result, replan.latest?.result ?? null)}
-      />
+      <AdvisoryBanner notice={advisoryNotice(result, replan.latest?.result ?? null)} />
       <div className="flex min-h-0 flex-1">
         <MissionForm
           loading={loading}
@@ -122,11 +124,7 @@ export default function MissionPlanner(): JSX.Element {
           </div>
           <div className="relative min-h-0 flex-1 overflow-y-auto">
             {result !== null && replan.latest !== null && (
-              <ReplanPanel
-                plan={result}
-                sent={replan.latest.sent}
-                replan={replan.latest.result}
-              />
+              <ReplanPanel plan={result} sent={replan.latest.sent} replan={replan.latest.result} />
             )}
             <InspectContext.Provider value={inspector.open}>
               <ResultsPanel loading={loading} error={error} result={result} />
@@ -148,10 +146,7 @@ export default function MissionPlanner(): JSX.Element {
             void decide(action);
           }}
           replanBusy={replan.busy}
-          payloadBriefed={briefsPayload(
-            catalog.payloads,
-            sentPlan?.payload_id ?? "",
-          )}
+          payloadBriefed={briefsPayload(catalog.payloads, sentPlan?.payload_id ?? "")}
           replanError={replan.error}
           onReplan={(input) => {
             if (result !== null && sentPlan !== null) {
