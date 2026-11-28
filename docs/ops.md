@@ -406,7 +406,16 @@ commit as a new results directory. Do not hand-edit it.
 `tests/test_langsmith_public_eval.py` fails if the file and the generator
 disagree.
 
-LangSmith is a manual workbench for one dataset, `suas-advisory-eval`:
+LangSmith is a manual workbench for one dataset, `suas-advisory-eval`.
+There is no project URL in this repository. The UI is
+[smith.langchain.com](https://smith.langchain.com), and a project appears there
+only after `sync_langsmith_dataset.py` has been run with
+`SUAS_LANGSMITH_API_KEY`. Tracing, when enabled, uses the private project name
+`suas-mission-planner`. The page other people can open without that login is
+the frontend route `/eval`, which is the same record as
+[`eval/LEADERBOARD.md`](../eval/LEADERBOARD.md).
+
+The scripts are not part of CI:
 
 - `python3 eval/sync_langsmith_dataset.py` upserts the frozen pack. Latitude
   and longitude are removed before the request. The credential is
