@@ -396,6 +396,33 @@ run names and timings remain. Queued runs are flushed on shutdown. Adding the
 key to a deployment is a new processor: the threat-model row is in
 `docs/threat-model.md` under Information disclosure.
 
+## Eval record
+
+`/eval` on the frontend renders `frontend/src/data/eval-public.json`. That file
+is written by `python3 eval/build_leaderboard.py --dashboard` from
+`eval/results/` and `eval/baselines/retrieval.json`. The page does not call
+LangSmith, and the browser is not given a key. Regenerate it in the same
+commit as a new results directory. Do not hand-edit it.
+`tests/test_langsmith_public_eval.py` fails if the file and the generator
+disagree.
+
+LangSmith is a manual workbench for one dataset, `suas-advisory-eval`:
+
+- `python3 eval/sync_langsmith_dataset.py` upserts the frozen pack. Latitude
+  and longitude are removed before the request. The credential is
+  `SUAS_LANGSMITH_API_KEY` only.
+- An experiment is named `{provider}.{track}`. Its evaluator should record the
+  integers from `eval/langsmith_bridge.py` (`evaluator_feedback`), not a second
+  scorer.
+- `python3 eval/export_langsmith.py --experiment NAME --write` scores the run
+  with `mission_scoring.score_one` and writes
+  `eval/results/<date>/{provider}.{track}.json` only when every fixture is
+  present and any LangSmith feedback matches. A disagreement writes nothing.
+
+`.github/workflows/langsmith-eval.yml` is `workflow_dispatch` only. Pull
+requests do not run it, and it is not a merge gate. The export is uploaded as
+an artifact to be reviewed and committed; the workflow cannot push.
+
 ## Metrics
 
 `GET /metrics` is per worker; sum each series across workers and replicas.

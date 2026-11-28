@@ -1,0 +1,65 @@
+name: LangSmith eval
+
+# Manual only. Pull requests do not run this, and it is not a required check.
+# The public dashboard is the committed JSON, not this job.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: sync-dataset uploads fixtures; export scores one experiment
+        required: true
+        type: choice
+        options:
+          - sync-dataset
+          - export
+      experiment:
+        description: "{provider}.{track}, required for export"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  langsmith:
+    name: LangSmith (manual)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Sync dataset
+        if: inputs.action == 'sync-dataset'
+        env:
+          SUAS_LANGSMITH_API_KEY: ${{ secrets.SUAS_LANGSMITH_API_KEY }}
+          SUAS_LANGSMITH_ENDPOINT: ${{ secrets.SUAS_LANGSMITH_ENDPOINT }}
+        run: python3 eval/sync_langsmith_dataset.py
+
+      - name: Export experiment
+        if: inputs.action == 'export'
+        env:
+          SUAS_LANGSMITH_API_KEY: ${{ secrets.SUAS_LANGSMITH_API_KEY }}
+          SUAS_LANGSMITH_ENDPOINT: ${{ secrets.SUAS_LANGSMITH_ENDPOINT }}
+          # An input expanded inside `run:` is a shell injection. The name
+          # reaches the script as data, not as part of the command line.
+          EXPERIMENT: ${{ inputs.experiment }}
+        run: python3 eval/export_langsmith.py --experiment "$EXPERIMENT" --write
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: inputs.action == 'export'
+        with:
+          name: langsmith-export
+          path: eval/results
+          if-no-files-found: error

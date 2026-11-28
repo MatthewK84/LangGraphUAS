@@ -6,6 +6,7 @@
 // within two minutes. Tier 2 (analyst) density, dark theme. See
 // docs/ui-standard.md.
 
+import Link from "next/link";
 import { useState } from "react";
 import type { JSX } from "react";
 
@@ -39,7 +40,12 @@ function TopBar(): JSX.Element {
           Deterministic calculator, operator-signed
         </span>
       </div>
-      <UtcClock />
+      <div className="flex items-center gap-3">
+        <Link href="/eval" className="text-sm text-fg-muted">
+          Eval record
+        </Link>
+        <UtcClock />
+      </div>
     </header>
   );
 }
