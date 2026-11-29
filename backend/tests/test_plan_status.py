@@ -101,10 +101,14 @@ def test_the_plan_does_not_claim_operational_is_reachable() -> None:
     assert "unreachable today" in block
 
 
-def test_the_status_block_declares_the_showcase_freeze() -> None:
-    """Feature work after the tag would make v0.4.0-eval a moving target (#118)."""
-    block = _status_block()
-    assert "freeze" in block.lower()
-    assert "oracle" in block.lower()
-    assert "2026-11-29" in block
-    assert "attic:" in block
+def test_the_status_block_does_not_declare_a_live_freeze() -> None:
+    """The showcase freeze ran to 2026-11-29 and has lifted.
+
+    This replaces a test that required the block to declare the freeze. A
+    status block is a claim about the gate that exists now, so the failure
+    worth catching is the opposite one: a window that has closed still being
+    advertised as the rule on `main`.
+    """
+    block = _status_block().lower()
+    assert "only oracle-bug fixes may land" not in block
+    assert "stay parked until the freeze lifts" not in block

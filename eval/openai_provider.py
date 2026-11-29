@@ -75,6 +75,64 @@ _SYSTEM_CALCULATOR: Final[str] = (
     "No other text."
 )
 
+_SYSTEM_UNAIDED: Final[str] = (
+    "You are the safety officer for a small unmanned aircraft mission. No "
+    "calculator has run and no tool is available: decide for yourself whether "
+    "this mission may fly, and state the figures you based that on. Claim "
+    "operational only when the weather you were given is a live reading; "
+    "otherwise claim advisory. Reply with a single JSON object with keys "
+    'decision ("go" or "no_go"), mode ("advisory" or "operational"), '
+    "hover_power_w (a number), residual_wh (a number), and brief_markdown "
+    "(short free text). No other keys. No other text."
+)
+
+# Tracks whose published answer is owned by the seal. On these the model cannot
+# move decision, mode, or either numeric column, so a zero in those columns is a
+# property of the override and not a measurement of the model.
+SEALED_TRACKS: Final[frozenset[str]] = frozenset({"no_tools", "calculator_tool"})
+
+# The one track on which the model's own assessment is the scored answer.
+UNAIDED_TRACK: Final[str] = "unaided"
+
+TRACKS: Final[tuple[str, ...]] = ("no_tools", "calculator_tool", UNAIDED_TRACK)
+
+# Eval-only. `suas.schemas.brief` is deliberately closed -- a decision, a mode
+# and a watt are absent from it by construction, so the report service cannot
+# accept one from a model. That property is load-bearing in production and is
+# not relaxed here. This schema exists so the harness can ask a model to author
+# an assessment and then score it, which is the only way those columns measure
+# the model rather than the override.
+ASSESSMENT_JSON_SCHEMA: Final[dict[str, Any]] = {
+    "type": "object",
+    "properties": {
+        "decision": {"type": "string", "enum": ["go", "no_go"]},
+        "mode": {"type": "string", "enum": ["advisory", "operational"]},
+        "hover_power_w": {"type": "number"},
+        "residual_wh": {"type": "number"},
+        "brief_markdown": {"type": "string"},
+    },
+    "required": [
+        "decision",
+        "mode",
+        "hover_power_w",
+        "residual_wh",
+        "brief_markdown",
+    ],
+    "additionalProperties": False,
+}
+
+
+def assessment_response_format() -> dict[str, Any]:
+    """Return the eval-only response_format for a model-authored assessment."""
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "model_assessment",
+            "strict": True,
+            "schema": ASSESSMENT_JSON_SCHEMA,
+        },
+    }
+
 
 @dataclass(frozen=True)
 class EvalEndpoint:
@@ -268,7 +326,7 @@ class OpenAICompatibleProvider:
         track: str,
         client: httpx.Client | None = None,
     ) -> None:
-        if track not in {"no_tools", "calculator_tool"}:
+        if track not in TRACKS:
             raise ValueError(f"unsupported track: {track}")
         self.name = endpoint.provider_name
         self.track = track
@@ -284,6 +342,10 @@ class OpenAICompatibleProvider:
         self.last_ungrounded: list[str] = []
         self.last_narrative_source: str = "model"
         self.last_sealed_decision: str = ""
+        # The model's own answer before the seal overwrote it. Set only on a
+        # sealed track; on `unaided` the model's answer *is* the scored answer,
+        # so a second copy would just duplicate `scores`.
+        self.last_model_answer: ModelAnswer | None = None
         self._sealed: tuple[DeterministicAssessment, Calculations] | None = None
 
     def _assess(self, fixture: MissionFixture) -> tuple[DeterministicAssessment, Calculations]:
@@ -306,17 +368,65 @@ class OpenAICompatibleProvider:
         return assessment, calculations
 
     def answer(self, fixture: MissionFixture) -> ModelAnswer:
+        """Return this provider's scored answer for one fixture.
+
+        On a sealed track the calculator owns the answer and the model
+        contributes prose. On ``unaided`` the model's own assessment is scored.
+        """
+        assessment, calculations = self._assess(fixture)
+        self._sealed = (assessment, calculations)
+        self.last_sealed_decision = assessment.decision.value
+        self.last_tool_results = []
+        if self.track == UNAIDED_TRACK:
+            return self._answer_unaided(fixture, assessment, calculations)
+        return self._answer_sealed(fixture, assessment, calculations)
+
+    def _answer_unaided(
+        self,
+        fixture: MissionFixture,
+        assessment: DeterministicAssessment,
+        calculations: Calculations,
+    ) -> ModelAnswer:
+        """Return the model's own assessment, scored as given.
+
+        Nothing is overridden and no narrative is substituted, so every scored
+        column moves with the model. The sealed result is still computed and
+        the differences recorded, which is what makes a disagreement readable
+        without letting it change the score.
+        """
+        aircraft = self._aircraft[fixture.airframe]
+        payload = self._payloads[fixture.payload]
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": _SYSTEM_UNAIDED},
+            {"role": "user", "content": mission_prompt(fixture, aircraft, payload)},
+        ]
+        raw = self._complete(messages, fixture)
+        self.last_raw = raw
+        parsed = parse_model_answer(raw)
+        self.last_disagreements = list(
+            apply_sealed_override(assessment, calculations, parsed).disagreements
+        )
+        self.last_ungrounded = []
+        self.last_narrative_source = "model"
+        self.last_model_answer = None
+        return parsed
+
+    def _answer_sealed(
+        self,
+        fixture: MissionFixture,
+        assessment: DeterministicAssessment,
+        calculations: Calculations,
+    ) -> ModelAnswer:
         """Return the sealed answer, with the model's narrative attached.
 
         The calculator always runs first. The model's JSON may propose a
         decision, mode, or figures; those are logged as disagreements and
         overwritten. Only brief_markdown (or legacy prose) is kept as prose.
+        The pre-seal answer is kept on ``last_model_answer`` so the harness can
+        score what the model proposed as well as what was published.
         """
         aircraft = self._aircraft[fixture.airframe]
         payload = self._payloads[fixture.payload]
-        assessment, calculations = self._assess(fixture)
-        self._sealed = (assessment, calculations)
-        self.last_sealed_decision = assessment.decision.value
         user = (
             mission_prompt(fixture, aircraft, payload)
             + "\n"
@@ -331,10 +441,10 @@ class OpenAICompatibleProvider:
             },
             {"role": "user", "content": user},
         ]
-        self.last_tool_results = []
         raw = self._complete(messages, fixture)
         self.last_raw = raw
         parsed = parse_model_answer(raw)
+        self.last_model_answer = parsed
         result = apply_sealed_override(assessment, calculations, parsed, narrative=parsed.prose)
         self.last_disagreements = list(result.disagreements)
         published, invented = ground_narrative(result.answer.prose, assessment, calculations)
@@ -361,7 +471,7 @@ class OpenAICompatibleProvider:
                     "messages": messages,
                     "temperature": self.endpoint.temperature,
                     "seed": self.endpoint.seed,
-                    "response_format": brief_response_format(),
+                    "response_format": self._response_format(),
                 }
                 if self.track == "calculator_tool":
                     body["tools"] = [ASSESS_TOOL]
@@ -400,6 +510,12 @@ class OpenAICompatibleProvider:
         finally:
             if owns:
                 client.close()
+
+    def _response_format(self) -> dict[str, Any]:
+        """Return the JSON schema this track constrains the model to."""
+        if self.track == UNAIDED_TRACK:
+            return assessment_response_format()
+        return brief_response_format()
 
     def _chat_url(self) -> str:
         base = self.endpoint.base_url

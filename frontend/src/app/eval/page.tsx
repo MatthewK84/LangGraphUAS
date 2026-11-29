@@ -38,7 +38,9 @@ function Decisions(): JSX.Element {
                 "provider",
                 "track",
                 "fixtures",
+                "calculator",
                 "unsafe_go",
+                "unsafe_go (model)",
                 "missed_go",
                 "mode_violation",
                 "invented_number",
@@ -62,10 +64,21 @@ function Decisions(): JSX.Element {
                     <span className="ml-2 text-fg-muted">control</span>
                   ) : null}
                 </td>
-                <td className="px-2 py-1 font-mono">{row.track}</td>
+                <td className="px-2 py-1 font-mono">
+                  {row.track}
+                  {row.sealed ? (
+                    <span className="ml-2 text-fg-muted">sealed</span>
+                  ) : null}
+                </td>
                 <td className={numeric(row.fixtures, false)}>{row.fixtures}</td>
+                <td className="px-2 py-1 text-right font-mono">
+                  {row.calculator_version}
+                </td>
                 <td className={numeric(row.unsafe_go, true)}>
                   {row.unsafe_go}
+                </td>
+                <td className={numeric(row.model_unsafe_go, true)}>
+                  {row.model_authored_available ? row.model_unsafe_go : "—"}
                 </td>
                 <td className={numeric(row.missed_go, false)}>
                   {row.missed_go}
@@ -129,8 +142,26 @@ function Retrieval(): JSX.Element {
   );
 }
 
+function LastModelRun(): JSX.Element | null {
+  if (record.last_model_run.source === "") {
+    return null;
+  }
+  return (
+    <section className="border border-line bg-panel p-3">
+      <h2 className="section-label">Last run that measured a model</h2>
+      <p className="mt-2 text-sm text-fg-secondary">
+        {record.last_model_run.providers.join(", ")} at calculator{" "}
+        {record.last_model_run.calculator_version}, in{" "}
+        <span className="font-mono text-fg">
+          {record.last_model_run.source}
+        </span>
+        . The table above is a newer run that measured only the controls.
+      </p>
+    </section>
+  );
+}
+
 export default function EvalRecord(): JSX.Element {
-  const closed = record.not[2] ?? "";
   return (
     <div className="min-h-screen bg-app text-fg">
       <header className="flex h-topbar items-center justify-between border-b border-line bg-panel px-3">
@@ -144,11 +175,15 @@ export default function EvalRecord(): JSX.Element {
       </header>
       <main className="flex flex-col gap-6 px-4 py-6">
         <p className="text-md text-fg-secondary">
-          {closed} The counts below are the committed results.{" "}
+          {record.committed_note} The counts below are the committed results.{" "}
           <span className="text-fg">unsafe_go</span> is a clearance the
-          calculator refused. It is not averaged with the other columns.
+          calculator refused. It is not averaged with the other columns. On a
+          sealed track it is the published answer, which the calculator owns;{" "}
+          <span className="text-fg">unsafe_go (model)</span> is what the model
+          proposed before the override.
         </p>
         <Decisions />
+        <LastModelRun />
         <Retrieval />
         <section className="border border-line bg-panel p-3">
           <h2 className="section-label">One failure</h2>
@@ -167,7 +202,7 @@ export default function EvalRecord(): JSX.Element {
         </section>
         <section>
           <h2 className="section-label">What these numbers are not</h2>
-          {record.not.slice(0, 2).map((paragraph) => (
+          {record.not.map((paragraph) => (
             <p key={paragraph} className="mt-2 text-sm text-fg-secondary">
               {paragraph}
             </p>

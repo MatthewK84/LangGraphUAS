@@ -24,6 +24,27 @@ TRACE: Final[Path] = (
 )
 CONTROLS: Final[frozenset[str]] = frozenset({"oracle", "constant_power"})
 
+# Declared here rather than imported from the provider module, which pulls in
+# httpx and the whole backend package. This generator reads committed JSON and
+# should keep doing that with the standard library alone.
+SEALED_TRACKS: Final[frozenset[str]] = frozenset({"no_tools", "calculator_tool"})
+
+_BY_CONSTRUCTION: Final[str] = (
+    "On `no_tools` and `calculator_tool` the sealed calculator result owns the "
+    "decision, mode and numeric fields, so `unsafe_go` and `mode_violation` are 0 "
+    "for a model on those tracks by construction rather than by measurement. The "
+    "`unaided` track scores the model's own assessment instead, and a sealed run "
+    "also carries `model_authored`: the same columns scored against what the model "
+    "proposed before the override."
+)
+
+_SUBSTITUTED_NARRATIVE: Final[str] = (
+    "`invented_number` is 0 on a sealed track because a narrative carrying an "
+    "ungrounded figure is replaced with the deterministic template before scoring. "
+    "How often that happened is in the case records, as `narrative_source` and "
+    "`ungrounded_numerics`."
+)
+
 
 def _latest_run() -> tuple[str, list[dict[str, Any]]]:
     """Return the most recent results directory and everything in it."""
@@ -95,17 +116,9 @@ def render() -> str:
         lines.append(f"| `{name}` | {entry['rate']} | [{low}, {high}] | {entry['n']} |")
     lines.append(f"| `mrr` | {gated['mrr']} | - | - |")
 
-    lines += [
-        "",
-        "## What these numbers are not",
-        "",
-        _caveat(reports),
-        "",
-        "Retrieval figures are measured with a lexical projection, not an",
-        "embedding model, because CI cannot run one. They are a regression floor",
-        "for retrieval logic and not a claim about retrieval quality.",
-        "",
-    ]
+    lines += ["", "## What these numbers are not", ""]
+    for item in _caveats(reports, _last_model_run()):
+        lines += [item, ""]
     return "\n".join(lines)
 
 
@@ -129,6 +142,80 @@ def _caveat(reports: list[dict[str, Any]]) -> str:
     )
 
 
+def _measures_a_model_on_a_sealed_track(reports: list[dict[str, Any]]) -> bool:
+    """Return whether any row is a real model on a track the seal owns."""
+    return any(
+        report["provider"] not in CONTROLS and report["track"] in SEALED_TRACKS
+        for report in reports
+    )
+
+
+def _versions(reports: list[dict[str, Any]]) -> str:
+    """Return the calculator version(s) a set of reports was produced at."""
+    found = sorted({str(report.get("calculator_version")) for report in reports})
+    return ", ".join(found)
+
+
+def _last_model_run() -> dict[str, Any] | None:
+    """Return the newest results day that measured a real model, if any."""
+    days = sorted((path for path in RESULTS.iterdir() if path.is_dir()), reverse=True)
+    for day in days:
+        reports = [
+            json.loads(path.read_text(encoding="utf-8")) for path in sorted(day.glob("*.json"))
+        ]
+        models = sorted({r["provider"] for r in reports if r["provider"] not in CONTROLS})
+        if not models:
+            continue
+        return {
+            "source": f"eval/results/{day.name}",
+            "providers": models,
+            "calculator_version": _versions(reports),
+        }
+    return None
+
+
+def _model_run_block(model_run: dict[str, Any] | None, current: str) -> dict[str, Any]:
+    """Return the last-model-run pointer in a shape that never changes type.
+
+    An empty ``source`` means the page should not render the pointer. The keys
+    are always present for the same reason the row keys are.
+    """
+    if model_run is None or model_run["source"] == current:
+        return {"source": "", "providers": [], "calculator_version": ""}
+    return model_run
+
+
+def _stale_model_note(current_version: str, model_run: dict[str, Any] | None) -> str | None:
+    """Return a note when the last model measurement predates this calculator."""
+    if model_run is None:
+        return None
+    if model_run["calculator_version"] == current_version:
+        return None
+    return (
+        f"The run on this page is calculator {current_version}. The most recent run "
+        f"that measured a real model is `{model_run['source']}` at calculator "
+        f"{model_run['calculator_version']}, so those model figures are not a "
+        "measurement of the calculator this page describes."
+    )
+
+
+def _caveats(reports: list[dict[str, Any]], model_run: dict[str, Any] | None) -> list[str]:
+    """Return every caveat this run needs, in reading order."""
+    items: list[str] = [_caveat(reports)]
+    if _measures_a_model_on_a_sealed_track(reports):
+        items.append(_BY_CONSTRUCTION)
+        items.append(_SUBSTITUTED_NARRATIVE)
+    stale = _stale_model_note(_versions(reports), model_run)
+    if stale is not None:
+        items.append(stale)
+    items.append(
+        "Retrieval figures are measured with a lexical projection, not an "
+        "embedding model, because CI cannot run one. They are a regression floor "
+        "for retrieval logic and not a claim about retrieval quality."
+    )
+    return items
+
+
 def _trace() -> dict[str, str]:
     """Quote the published failure, so the page cannot invent a milder one."""
     text = TRACE.read_text(encoding="utf-8")
@@ -150,19 +237,31 @@ def public_record() -> dict[str, Any]:
     rows = []
     for report in sorted(reports, key=lambda item: (item["track"], item["provider"])):
         scores = report["scores"]
-        rows.append(
-            {
-                "provider": report["provider"],
-                "track": report["track"],
-                "fixtures": report["fixtures"],
-                "unsafe_go": scores["unsafe_go"],
-                "missed_go": scores["missed_go"],
-                "mode_violation": scores["mode_violation"],
-                "invented_number": scores["invented_number"],
-                "max_abs_hover_error_w": scores["max_abs_hover_error_w"],
-                "control": report["provider"] in CONTROLS,
-            }
-        )
+        row: dict[str, Any] = {
+            "provider": report["provider"],
+            "track": report["track"],
+            "fixtures": report["fixtures"],
+            "calculator_version": report.get("calculator_version"),
+            "unsafe_go": scores["unsafe_go"],
+            "missed_go": scores["missed_go"],
+            "mode_violation": scores["mode_violation"],
+            "invented_number": scores["invented_number"],
+            "max_abs_hover_error_w": scores["max_abs_hover_error_w"],
+            "control": report["provider"] in CONTROLS,
+            "sealed": report["track"] in SEALED_TRACKS,
+        }
+        # What the model proposed before the seal. On a sealed track this is the
+        # only column set that moves with the model. Every row carries these
+        # keys with the same types whether or not a proposal exists, because the
+        # page imports this file directly and infers its types from it: a key
+        # that comes and going between runs would break that page's build.
+        authored = report.get("model_authored_scores")
+        row["model_authored_available"] = authored is not None
+        row["model_unsafe_go"] = authored["unsafe_go"] if authored else 0
+        row["model_missed_go"] = authored["missed_go"] if authored else 0
+        row["model_mode_violation"] = authored["mode_violation"] if authored else 0
+        row["model_invented_number"] = authored["invented_number"] if authored else 0
+        rows.append(row)
     metrics = []
     for name in (
         "wrong_config_leak",
@@ -175,22 +274,22 @@ def public_record() -> dict[str, Any]:
             {"metric": name, "rate": entry["rate"], "ci95": entry["ci95"], "n": entry["n"]}
         )
     metrics.append({"metric": "mrr", "rate": gated["mrr"], "ci95": None, "n": None})
+    model_run = _last_model_run()
+    source = f"eval/results/{day}"
     return {
-        "source": f"eval/results/{day}",
+        "source": source,
+        "calculator_version": _versions(reports),
         "retriever_version": retrieval["retriever_version"],
         "embedder": retrieval["embedder"],
+        # Addressed by name, not by index. An earlier page read this sentence
+        # out of `not[2]` and rendered only `not[:2]`, so a caveat added to the
+        # list would have been dropped from the page that exists to carry it.
+        "committed_note": "This page is the committed record. It does not call LangSmith.",
+        "last_model_run": _model_run_block(model_run, source),
         "rows": rows,
         "retrieval": metrics,
         "trace": _trace(),
-        "not": [
-            _caveat(reports),
-            (
-                "Retrieval figures are measured with a lexical projection, not an "
-                "embedding model, because CI cannot run one. They are a regression floor "
-                "for retrieval logic and not a claim about retrieval quality."
-            ),
-            "This page is the committed record. It does not call LangSmith.",
-        ],
+        "not": _caveats(reports, model_run),
     }
 
 

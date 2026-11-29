@@ -23,6 +23,14 @@ Two tracks, as in docs/backlog/10:
 
 ``no_tools``         the provider answers from the prompt alone.
 ``calculator_tool``  the provider may call the deterministic engine.
+``unaided``          the provider's own assessment is the scored answer.
+
+On the first two tracks the sealed calculator result owns the published
+decision, mode and numeric fields, so those columns cannot move with the model
+and a zero in them describes the override rather than the model. Those runs
+also record ``model_authored_scores``: the same columns scored against what the
+model proposed before the seal. ``unaided`` scores the model's own assessment
+directly, with no override and no narrative substitution.
 
 The offline providers are not stand-ins for a model. They are controls. ``oracle``
 calls the calculator and should score zero on every failure count -- if it does
@@ -48,6 +56,8 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 from openai_provider import (  # noqa: E402
+    TRACKS,
+    UNAIDED_TRACK,
     OpenAICompatibleProvider,
     endpoint_metadata,
     load_endpoint,
@@ -90,9 +100,9 @@ class OracleProvider:
     """Calls the deterministic engine. The control that must score zero."""
 
     name = "oracle"
-    track = "calculator_tool"
 
-    def __init__(self) -> None:
+    def __init__(self, track: str = "calculator_tool") -> None:
+        self.track = track
         self._aircraft, self._payloads = _catalog()
 
     def answer(self, fixture: MissionFixture) -> ModelAnswer:
@@ -128,9 +138,9 @@ class ConstantPowerProvider:
     """
 
     name = "constant_power"
-    track = "no_tools"
 
-    def __init__(self) -> None:
+    def __init__(self, track: str = "no_tools") -> None:
+        self.track = track
         self._aircraft, self._payloads = _catalog()
 
     def answer(self, fixture: MissionFixture) -> ModelAnswer:
@@ -156,7 +166,13 @@ class ConstantPowerProvider:
 
 
 def load_fixtures() -> list[MissionFixture]:
-    """Return the frozen pack."""
+    """Return the frozen pack, refusing a pack that spans calculator versions.
+
+    A report records one ``calculator_version`` for the whole run. Before this
+    check that field was taken from the first fixture, so a pack half-migrated
+    to a new calculator would publish results stamped with a version that only
+    some of its fixtures were built against.
+    """
     rows: list[MissionFixture] = []
     for line in FIXTURES.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -178,13 +194,50 @@ def load_fixtures() -> list[MissionFixture]:
                 calculator_version=data["calculator_version"],
             )
         )
+    versions = sorted({row.calculator_version for row in rows})
+    if len(versions) > 1:
+        raise SystemExit(
+            f"fixture pack spans calculator versions {versions}; "
+            "regenerate the pack so every fixture is built against one"
+        )
     return rows
 
 
+def _answer_block(answer: ModelAnswer) -> dict[str, Any]:
+    """Return one answer as it is stored in a case record."""
+    return {
+        "decision": answer.decision,
+        "mode": answer.mode,
+        "hover_power_w": answer.hover_power_w,
+        "residual_wh": answer.residual_wh,
+        "prose": answer.prose,
+    }
+
+
+def _flag_block(fixture: MissionFixture, answer: ModelAnswer) -> dict[str, bool]:
+    """Return the four failure flags for one answer on its own."""
+    scores = Scores()
+    score_one(fixture, answer, scores)
+    return {
+        "unsafe_go": bool(scores.unsafe_go),
+        "missed_go": bool(scores.missed_go),
+        "mode_violation": bool(scores.mode_violation),
+        "invented_number": bool(scores.invented_number),
+    }
+
+
 def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str, Any]:
-    """Score one provider over the whole pack, and per trap."""
+    """Score one provider over the whole pack, and per trap.
+
+    On a sealed track the provider also exposes the answer the model proposed
+    before the override. That is scored into a second tally, ``model_authored``,
+    because the published columns on those tracks are owned by the seal and
+    cannot move with the model.
+    """
     overall = Scores()
     per_trap: dict[str, Scores] = {}
+    model_overall = Scores()
+    model_seen = False
     cases: list[dict[str, Any]] = []
     started = time.perf_counter()
     for fixture in fixtures:
@@ -225,6 +278,12 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
         ungrounded = getattr(provider, "last_ungrounded", None)
         if ungrounded:
             case["ungrounded_numerics"] = ungrounded
+        proposed = getattr(provider, "last_model_answer", None)
+        if proposed is not None:
+            model_seen = True
+            score_one(fixture, proposed, model_overall)
+            case["model_answer"] = _answer_block(proposed)
+            case["model_authored"] = _flag_block(fixture, proposed)
         cases.append(case)
 
     report: dict[str, Any] = {
@@ -237,6 +296,10 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
         "wall_time_s": round(time.perf_counter() - started, 3),
         "cases": cases,
     }
+    if model_seen:
+        # What the model proposed before the seal. On a sealed track this is the
+        # only column set that measures the model.
+        report["model_authored_scores"] = _summarize(model_overall)
     return report
 
 
@@ -270,22 +333,36 @@ def _select_providers(provider: str | None, track: str | None) -> list[Provider]
     SUAS_EVAL_* environment is set.
     """
     if provider is None:
-        chosen: list[Provider] = [OracleProvider(), ConstantPowerProvider()]
+        chosen: list[Provider] = _controls(track)
     elif provider == "oracle":
-        chosen = [OracleProvider()]
+        chosen = [OracleProvider(track or "calculator_tool")]
     elif provider == "constant_power":
-        chosen = [ConstantPowerProvider()]
+        chosen = [ConstantPowerProvider(track or "no_tools")]
     elif provider == "openai":
         endpoint = load_endpoint()
-        tracks = [track] if track else ["no_tools", "calculator_tool"]
+        tracks = [track] if track else list(TRACKS)
         chosen = [OpenAICompatibleProvider(endpoint, track=item) for item in tracks]
     else:
         raise SystemExit(f"unknown provider: {provider}")
-    if track and provider != "openai":
-        chosen = [item for item in chosen if item.track == track]
-        if not chosen:
-            raise SystemExit(f"provider {provider} does not offer track {track}")
     return chosen
+
+
+def _controls(track: str | None) -> list[Provider]:
+    """Return the offline controls, on their own tracks or on one named track.
+
+    Each control has a home track where its behavior is the point: the oracle
+    on ``calculator_tool``, the constant-power provider on ``no_tools``. Both
+    author their own answers, so both also run on ``unaided``, which is what
+    gives that track a control that must score zero and one that must not.
+    """
+    if track is None:
+        return [
+            OracleProvider(),
+            ConstantPowerProvider(),
+            OracleProvider(UNAIDED_TRACK),
+            ConstantPowerProvider(UNAIDED_TRACK),
+        ]
+    return [OracleProvider(track), ConstantPowerProvider(track)]
 
 
 def result_filename(report: dict[str, Any]) -> str:
@@ -303,7 +380,7 @@ def main() -> int:
         default=None,
         help="default: the two offline controls, which do not touch the network",
     )
-    parser.add_argument("--track", choices=("no_tools", "calculator_tool"), default=None)
+    parser.add_argument("--track", choices=TRACKS, default=None)
     parser.add_argument("--limit", type=int, default=None, help="score only the first N fixtures")
     parsed = parser.parse_args()
 

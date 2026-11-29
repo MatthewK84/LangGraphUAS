@@ -6,6 +6,11 @@ current week's section, creating that section if the week has none. Each line
 names the PRs or issues it records. `backend/tests/test_changelog.py` checks
 the format.
 
+## Week of 2026-11-23
+
+- A third eval track, `unaided`, scores the model's own assessment with no sealed override and no narrative substitution, so `unsafe_go` and `mode_violation` measure the model rather than reading 0 by construction as they do on the tracks the sealed result owns (#233, #234); a sealed run now also records `model_authored_scores` for the pre-seal proposal, `eval/results/2026-11-29/` re-runs both offline controls at calculator 1.9.1 across all 31 fixtures including ps-07 (#244), `load_fixtures` refuses a pack spanning two calculator versions, and the public record carries the by-construction and narrative-substitution caveats the writeup already stated, addressed by name after the page had read one caveat out of a list index and rendered only the first two (#254, #255).
+- The `v0.4.0-eval` showcase freeze has lifted: its enforcement test and backlog item are removed, the `attic:` issue template no longer gates a parked idea on a window that has closed, and the PLAN-90 status block records that feature work lands on `main` again under the normal review bar rather than declaring an oracle-bug-only gate (#118).
+
 ## Week of 2026-11-09
 
 - `restore.sh` drops `SET transaction_timeout` from pg_dump 17+ SQL before applying it, so a backup still restores onto Postgres 16; the runbook test had started failing on ubuntu-latest once the runner's client was newer than the Postgres 16 service (#113).
