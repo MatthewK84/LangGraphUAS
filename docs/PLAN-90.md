@@ -18,12 +18,13 @@ beside it:
 | `docs/adr/` | The four decisions that everything else assumes |
 | `docs/backlog/` | The seventeen opening issues, ready to file |
 
-## Status as of 2026-11-15
+## Status as of 2026-11-29
 
-**Showcase freeze.** From the `v0.4.0-eval` tag (2026-11-15) through 2026-11-29,
-only oracle-bug fixes may land on `main`. Feature work waits. New ideas are
-filed with the `attic:` issue template and stay parked until the freeze lifts.
-Oracle bugs in the calculator remain in scope.
+**No freeze.** The `v0.4.0-eval` showcase freeze ran from the tag (2026-11-15)
+through 2026-11-29 and has lifted: feature work lands on `main` again under the
+normal review bar. The tag itself still pins the demo and the frozen pack, and
+`CHANGELOG.md` records what landed during the window. An idea outside this plan
+is still filed with the `attic:` template rather than widening the week.
 
 What follows is measured from `main`, not from the plan.
 
@@ -83,10 +84,9 @@ make the seed pass.
 
 ### Next three PRs
 
-The showcase freeze is in effect through 2026-11-29: no feature PRs until it
-lifts. Only oracle-bug fixes may merge. #85 (shared weather cache), #86
-(checkpoint purge job), and #87 (migrations as an explicit deploy step) wait
-with other feature work. #74 to #78 still wait on data or a decision.
+The freeze has lifted, so feature PRs merge again. #85 (shared weather cache),
+#86 (checkpoint purge job), and #87 (migrations as an explicit deploy step) are
+the next three. #74 to #78 still wait on data or a decision.
 
 Updated in any PR that changes what is on `main`.
 

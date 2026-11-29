@@ -1,29 +1,28 @@
 name: Attic idea
-description: Park a new idea until the showcase freeze ends. Oracle bugs are not attic items.
+description: Park an idea that is outside the current plan. Bugs are not attic items.
 title: "attic: "
 body:
   - type: markdown
     attributes:
       value: |
-        The `v0.4.0-eval` showcase freeze (2026-11-15 through 2026-11-29) allows
-        only oracle-bug fixes on `main`. An idea that is not an oracle bug waits
-        here, titled `attic:`, until the freeze lifts.
+        An idea that is not in `docs/PLAN-90.md` waits here, titled `attic:`,
+        rather than widening the week's scope.
 
         If the calculator is wrong, do not use this template. File a bug and
-        fix it.
+        fix it: oracle bugs are always in scope.
 
   - type: textarea
     id: idea
     attributes:
       label: The idea
-      description: What you would want to build after the freeze. Not a pitch.
+      description: What you would want to build, and roughly when. Not a pitch.
     validations:
       required: true
 
   - type: textarea
-    id: why_not_oracle
+    id: why_not_a_bug
     attributes:
-      label: Why this is not an oracle bug
-      description: One or two sentences. Oracle bugs stay in scope during the freeze.
+      label: Why this is not a bug
+      description: One or two sentences. A wrong calculator figure is a bug, not an attic item.
     validations:
       required: true
