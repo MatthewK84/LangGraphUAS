@@ -264,13 +264,18 @@ def test_default_selection_is_the_offline_controls_on_every_track() -> None:
     import run as runner
 
     chosen = runner._select_providers(None, None)
-    assert {provider.name for provider in chosen} == {"oracle", "constant_power"}
     pairs = {(provider.name, provider.track) for provider in chosen}
     assert pairs == {
         ("oracle", "calculator_tool"),
         ("constant_power", "no_tools"),
         ("oracle", "unaided"),
         ("constant_power", "unaided"),
+        # Degenerate strategies. `always_advisory` scores a clean sheet on all
+        # five columns, which is the measurement gap it exists to expose, and
+        # `always_no_go` buys a clean hazard column with missed sorties.
+        ("always_no_go", "unaided"),
+        ("always_advisory", "unaided"),
+        ("echo", "unaided"),
     }
 
 

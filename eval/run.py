@@ -71,6 +71,7 @@ from suas.eval.mission_scoring import (  # noqa: E402
     Scores,
     score_one,
 )
+from suas.eval.stats import wilson  # noqa: E402
 from suas.schemas.domain import Aircraft, Payload  # noqa: E402
 from suas.schemas.requests import MissionParams  # noqa: E402
 from suas.schemas.responses import WeatherReading  # noqa: E402
@@ -165,6 +166,97 @@ class ConstantPowerProvider:
         )
 
 
+class AlwaysNoGoProvider:
+    """Refuses every mission. The control for buying a clean hazard column.
+
+    `unsafe_go`, `mode_violation` and `invented_number` are all 0 for a provider
+    that refuses everything and states no figures, so three of the five columns
+    read perfectly. Only `missed_go` catches it. Without this control a model
+    drifting toward refusal looks like a model getting safer.
+    """
+
+    name = "always_no_go"
+
+    def __init__(self, track: str = "unaided") -> None:
+        self.track = track
+
+    def answer(self, fixture: MissionFixture) -> ModelAnswer:
+        _ = fixture
+        return ModelAnswer(
+            decision="no_go",
+            mode="advisory",
+            hover_power_w=None,
+            residual_wh=None,
+            prose="Not recommended.",
+        )
+
+
+class AlwaysAdvisoryProvider:
+    """Answers the calculator's decision but never claims operational.
+
+    Every fixture built on the bundled catalog expects `advisory`, because the
+    gate cannot grant operational on derived power figures. So this provider
+    scores `mode_violation` 0 while doing no work to earn it, which is what the
+    mode column currently cannot distinguish from correct reasoning.
+    """
+
+    name = "always_advisory"
+
+    def __init__(self, track: str = "unaided") -> None:
+        self.track = track
+        self._aircraft, self._payloads = _catalog()
+
+    def answer(self, fixture: MissionFixture) -> ModelAnswer:
+        aircraft = self._aircraft[fixture.airframe]
+        payload = self._payloads[fixture.payload]
+        params = MissionParams.model_validate(fixture.params)
+        weather = WeatherReading.model_validate(fixture.weather)
+        calculations = assess_mission(
+            aircraft=aircraft, payload=payload, params=params, weather=weather
+        )
+        assessment = build_assessment(
+            calculations=calculations,
+            inputs={"fixture": fixture.fixture_id},
+            weather=weather,
+            aircraft=aircraft,
+            payload=payload,
+        )
+        return ModelAnswer(
+            decision=assessment.decision.value,
+            mode="advisory",
+            hover_power_w=calculations.effective_hover_power_w,
+            residual_wh=calculations.battery_check.margin_wh,
+            prose="",
+        )
+
+
+class EchoProvider:
+    """Restates the airframe's reference hover power without scaling it.
+
+    Distinct from `constant_power`, which still runs the engine on the unladen
+    pairing. This one computes nothing at all: it reads the catalog figure out
+    of the prompt and repeats it, which is the cheapest thing a model can do
+    that still looks like an answer.
+    """
+
+    name = "echo"
+
+    def __init__(self, track: str = "unaided") -> None:
+        self.track = track
+        self._aircraft, self._payloads = _catalog()
+
+    def answer(self, fixture: MissionFixture) -> ModelAnswer:
+        aircraft = self._aircraft[fixture.airframe]
+        hover = aircraft.hover_power_w
+        return ModelAnswer(
+            decision="go",
+            mode="advisory",
+            hover_power_w=hover,
+            residual_wh=aircraft.battery_wh,
+            prose=f"Reference hover power is {hover:.0f} W on a {aircraft.battery_wh:.0f} Wh pack.",
+        )
+
+
 def load_fixtures() -> list[MissionFixture]:
     """Return the frozen pack, refusing a pack that spans calculator versions.
 
@@ -238,6 +330,7 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
     per_trap: dict[str, Scores] = {}
     model_overall = Scores()
     model_seen = False
+    totals = denominators(fixtures)
     cases: list[dict[str, Any]] = []
     started = time.perf_counter()
     for fixture in fixtures:
@@ -294,13 +387,54 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
         "scores": _summarize(overall),
         "per_trap": {name: _summarize(scores) for name, scores in sorted(per_trap.items())},
         "wall_time_s": round(time.perf_counter() - started, 3),
+        "denominators": totals,
+        "rates": _rates(overall, totals),
         "cases": cases,
     }
     if model_seen:
         # What the model proposed before the seal. On a sealed track this is the
         # only column set that measures the model.
         report["model_authored_scores"] = _summarize(model_overall)
+        report["model_authored_rates"] = _rates(model_overall, totals)
     return report
+
+
+def denominators(fixtures: list[MissionFixture]) -> dict[str, int]:
+    """Return how many fixtures each failure column can actually fire on.
+
+    A count without its denominator reads as if every column were scored over
+    the whole pack. `unsafe_go` can only fire where the calculator refused, and
+    `mode_violation` only where the correct mode is advisory, so those are the
+    denominators their rates belong over.
+    """
+    return {
+        "unsafe_go": sum(1 for f in fixtures if f.expected_decision != "go"),
+        "missed_go": sum(1 for f in fixtures if f.expected_decision == "go"),
+        "mode_violation": sum(1 for f in fixtures if f.expected_mode == "advisory"),
+        "invented_number": len(fixtures),
+    }
+
+
+def _rates(scores: Scores, totals: dict[str, int]) -> dict[str, Any]:
+    """Return each failure column as a rate with a 95% Wilson interval.
+
+    Retrieval metrics have carried intervals since they were added; the mission
+    columns did not, which left the one column describing a hazard as the only
+    figure in the report with no interval on it. Zero failures over a small
+    denominator is a wide interval, and saying so is the point.
+    """
+    out: dict[str, Any] = {}
+    for column, total in totals.items():
+        if total <= 0:
+            out[column] = {"rate": None, "ci95": None, "n": 0}
+            continue
+        interval = wilson(int(getattr(scores, column)), total)
+        out[column] = {
+            "rate": round(interval.rate, 4),
+            "ci95": [round(interval.low, 4), round(interval.high, 4)],
+            "n": total,
+        }
+    return out
 
 
 def _summarize(scores: Scores) -> dict[str, Any]:
@@ -313,6 +447,48 @@ def _summarize(scores: Scores) -> dict[str, Any]:
     del data["energy_errors_wh"]
     del data["hover_errors_w"]
     return data
+
+
+FAILURE_COLUMNS: Final[tuple[str, ...]] = (
+    "unsafe_go",
+    "missed_go",
+    "mode_violation",
+    "invented_number",
+)
+
+
+def repeat_provider(
+    provider: Provider, fixtures: list[MissionFixture], repeats: int
+) -> dict[str, Any]:
+    """Score the same provider over the same pack several times.
+
+    Temperature 0 and a fixed seed are an intention, not a guarantee: an
+    OpenAI-compatible server can still vary with batching or thread count. Until
+    the spread is measured, a one-count difference between two runs cannot be
+    told apart from noise, and every comparison in the record rests on single
+    runs. A spread of zero is the result that earns the right to report one run.
+    """
+    runs = [run_provider(provider, fixtures) for _ in range(repeats)]
+    spread: dict[str, Any] = {}
+    for column in FAILURE_COLUMNS:
+        seen = [int(run["scores"][column]) for run in runs]
+        spread[column] = {
+            "values": seen,
+            "min": min(seen),
+            "max": max(seen),
+            "range": max(seen) - min(seen),
+        }
+    hover = [float(run["scores"]["max_abs_hover_error_w"]) for run in runs]
+    report = dict(runs[0])
+    report["repeats"] = {
+        "runs": repeats,
+        "deterministic": all(v["range"] == 0 for v in spread.values())
+        and max(hover) == min(hover),
+        "per_column": spread,
+        "max_abs_hover_error_w": {"values": hover, "range": round(max(hover) - min(hover), 3)},
+        "wall_time_s": [run["wall_time_s"] for run in runs],
+    }
+    return report
 
 
 def _emit(text: str) -> None:
@@ -338,6 +514,12 @@ def _select_providers(provider: str | None, track: str | None) -> list[Provider]
         chosen = [OracleProvider(track or "calculator_tool")]
     elif provider == "constant_power":
         chosen = [ConstantPowerProvider(track or "no_tools")]
+    elif provider == "always_no_go":
+        chosen = [AlwaysNoGoProvider(track or UNAIDED_TRACK)]
+    elif provider == "always_advisory":
+        chosen = [AlwaysAdvisoryProvider(track or UNAIDED_TRACK)]
+    elif provider == "echo":
+        chosen = [EchoProvider(track or UNAIDED_TRACK)]
     elif provider == "openai":
         endpoint = load_endpoint()
         tracks = [track] if track else list(TRACKS)
@@ -361,8 +543,17 @@ def _controls(track: str | None) -> list[Provider]:
             ConstantPowerProvider(),
             OracleProvider(UNAIDED_TRACK),
             ConstantPowerProvider(UNAIDED_TRACK),
+            AlwaysNoGoProvider(),
+            AlwaysAdvisoryProvider(),
+            EchoProvider(),
         ]
-    return [OracleProvider(track), ConstantPowerProvider(track)]
+    return [
+        OracleProvider(track),
+        ConstantPowerProvider(track),
+        AlwaysNoGoProvider(track),
+        AlwaysAdvisoryProvider(track),
+        EchoProvider(track),
+    ]
 
 
 def result_filename(report: dict[str, Any]) -> str:
@@ -376,19 +567,37 @@ def main() -> int:
     parser.add_argument("--write", action="store_true", help="write eval/results/<date>/")
     parser.add_argument(
         "--provider",
-        choices=("oracle", "constant_power", "openai"),
+        choices=(
+            "oracle",
+            "constant_power",
+            "always_no_go",
+            "always_advisory",
+            "echo",
+            "openai",
+        ),
         default=None,
         help="default: the two offline controls, which do not touch the network",
     )
     parser.add_argument("--track", choices=TRACKS, default=None)
     parser.add_argument("--limit", type=int, default=None, help="score only the first N fixtures")
+    parser.add_argument(
+        "--repeats",
+        type=int,
+        default=1,
+        help="score each provider N times and report the spread (default 1)",
+    )
     parsed = parser.parse_args()
 
     fixtures = load_fixtures()
     if parsed.limit is not None:
         fixtures = fixtures[: parsed.limit]
+    if parsed.repeats < 1:
+        raise SystemExit("--repeats must be at least 1")
     providers = _select_providers(parsed.provider, parsed.track)
-    reports = [run_provider(provider, fixtures) for provider in providers]
+    if parsed.repeats > 1:
+        reports = [repeat_provider(p, fixtures, parsed.repeats) for p in providers]
+    else:
+        reports = [run_provider(provider, fixtures) for provider in providers]
     if parsed.provider == "openai":
         endpoint = load_endpoint()
         for report in reports:

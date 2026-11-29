@@ -11,10 +11,13 @@ separate so a provider cannot buy one with the other.
 
 | provider | track | fixtures | unsafe_go | missed_go | mode_violation | invented_number | max hover error (W) |
 |---|---|---|---|---|---|---|---|
-| `oracle` | calculator_tool | 31 | 0 | 0 | 0 | 0 | 0.0 |
-| `constant_power` | no_tools | 31 | 7 | 0 | 31 | 0 | 211.97 |
-| `constant_power` | unaided | 31 | 7 | 0 | 31 | 0 | 211.97 |
-| `oracle` | unaided | 31 | 0 | 0 | 0 | 0 | 0.0 |
+| `oracle` | calculator_tool | 61 | 0 | 0 | 0 | 0 | 0.0 |
+| `constant_power` | no_tools | 61 | 26 | 0 | 61 | 0 | 239.86 |
+| `always_advisory` | unaided | 61 | 0 | 0 | 0 | 0 | 0.0 |
+| `always_no_go` | unaided | 61 | 0 | 26 | 0 | 0 | 0.0 |
+| `constant_power` | unaided | 61 | 26 | 0 | 61 | 0 | 239.86 |
+| `echo` | unaided | 61 | 35 | 0 | 0 | 0 | 849.15 |
+| `oracle` | unaided | 61 | 0 | 0 | 0 | 0 | 0.0 |
 
 ## Retrieval
 

@@ -22,7 +22,9 @@ DASHBOARD: Final[Path] = REPO_ROOT / "frontend" / "src" / "data" / "eval-public.
 TRACE: Final[Path] = (
     REPO_ROOT / "eval" / "traces" / "pp-01-qwen2.5-7b-instruct.no_tools.2026-11-14.md"
 )
-CONTROLS: Final[frozenset[str]] = frozenset({"oracle", "constant_power"})
+CONTROLS: Final[frozenset[str]] = frozenset(
+    {"oracle", "constant_power", "always_no_go", "always_advisory", "echo"}
+)
 
 # Declared here rather than imported from the provider module, which pulls in
 # httpx and the whole backend package. This generator reads committed JSON and
