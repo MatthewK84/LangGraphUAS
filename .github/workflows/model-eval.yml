@@ -1,0 +1,155 @@
+name: Model eval (manual)
+
+# Manual only, like the LangSmith job. Pull requests do not run this and it is
+# not a required check: it downloads several GB from Hugging Face, takes hours,
+# and measures a language model, which is not a thing to gate a merge on.
+#
+# The hardware is recorded in every results file, because a run on a GitHub
+# runner is not comparable to a run on the 8-core host that produced
+# eval/results/2026-11-14 and 2026-11-15 unless the reader can see the
+# difference. SUAS_EVAL_SHA256 is verified before the model is served, so a
+# results file names a model file whose bytes were checked.
+
+on:
+  workflow_dispatch:
+    inputs:
+      hf_repo:
+        description: "Hugging Face repo, e.g. bartowski/Mistral-7B-Instruct-v0.3-GGUF"
+        required: true
+        type: string
+      filename:
+        description: GGUF filename within that repo
+        required: true
+        type: string
+      sha256:
+        description: Expected SHA-256 of the GGUF. The job fails if it differs.
+        required: true
+        type: string
+      provider_name:
+        description: "Row name in the results, e.g. mistral-7b-instruct-v0.3"
+        required: true
+        type: string
+      track:
+        description: Which track to score
+        required: true
+        type: choice
+        options:
+          - unaided
+          - no_tools
+          - calculator_tool
+      repeats:
+        description: Score the pack this many times and report the spread
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  model-eval:
+    name: ${{ inputs.provider_name }} (${{ inputs.track }})
+    runs-on: ubuntu-latest
+    # A 61-fixture pack at roughly 45 s per fixture is about 45 minutes per
+    # track, and llama.cpp has to be built first. Three repeats needs the room.
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Standard runners have ~14 GB of free disk and a 7B Q4_K_M GGUF is ~4.5
+      # GB. Reclaiming the preinstalled toolchains is what keeps the download,
+      # the build, and the model resident at the same time.
+      - name: Reclaim disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h /
+
+      - name: Install the backend
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Build llama.cpp
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp
+          cmake -S /tmp/llama.cpp -B /tmp/llama.cpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/llama.cpp/build --config Release -j"$(nproc)" --target llama-server
+          /tmp/llama.cpp/build/bin/llama-server --version 2>&1 | head -3
+
+      # The inputs reach the script as environment values, never interpolated
+      # into a shell command: an input expanded inside `run:` is an injection.
+      - name: Download the GGUF and verify its checksum
+        env:
+          HF_REPO: ${{ inputs.hf_repo }}
+          HF_FILE: ${{ inputs.filename }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+          # Optional. Only needed for gated repos or to avoid anonymous rate
+          # limits; the job works without it on a public repo.
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          mkdir -p /tmp/models
+          url="https://huggingface.co/${HF_REPO}/resolve/main/${HF_FILE}?download=true"
+          if [ -n "${HF_TOKEN}" ]; then
+            curl -fL --retry 5 --retry-delay 10 -H "Authorization: Bearer ${HF_TOKEN}" \
+              -o /tmp/models/model.gguf "$url"
+          else
+            curl -fL --retry 5 --retry-delay 10 -o /tmp/models/model.gguf "$url"
+          fi
+          echo "${EXPECTED_SHA256}  /tmp/models/model.gguf" > /tmp/models/SHA256SUMS
+          sha256sum -c /tmp/models/SHA256SUMS
+          ls -lh /tmp/models/model.gguf
+
+      - name: Serve the model
+        run: |
+          nohup /tmp/llama.cpp/build/bin/llama-server \
+            --model /tmp/models/model.gguf \
+            --host 127.0.0.1 --port 8080 \
+            --ctx-size 8192 --threads "$(nproc)" \
+            > /tmp/llama-server.log 2>&1 &
+          for _ in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:8080/health > /dev/null 2>&1; then
+              echo "server up"; exit 0
+            fi
+            sleep 5
+          done
+          echo "server did not come up"; tail -50 /tmp/llama-server.log; exit 1
+
+      - name: Score the pack
+        env:
+          SUAS_EVAL_BASE_URL: http://127.0.0.1:8080/v1
+          SUAS_EVAL_MODEL: local
+          SUAS_EVAL_PROVIDER_NAME: ${{ inputs.provider_name }}
+          SUAS_EVAL_HF_REPO: ${{ inputs.hf_repo }}
+          SUAS_EVAL_FILENAME: ${{ inputs.filename }}
+          SUAS_EVAL_SHA256: ${{ inputs.sha256 }}
+          SUAS_EVAL_QUANTIZATION: Q4_K_M
+          SUAS_EVAL_RUNTIME: llama.cpp (GitHub-hosted runner)
+          # Recorded so nobody compares this against a run on another host
+          # without seeing that they are different machines.
+          SUAS_EVAL_HARDWARE: github-hosted ubuntu-latest, CPU only
+          TRACK: ${{ inputs.track }}
+          REPEATS: ${{ inputs.repeats }}
+        run: python3 eval/run.py --provider openai --track "$TRACK" --repeats "$REPEATS" --write
+
+      - name: Server log
+        if: always()
+        run: tail -100 /tmp/llama-server.log || true
+
+      # Results are an artifact, not a commit. A workflow that writes to the
+      # record would let an unreviewed run become the published number.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: model-eval-${{ inputs.provider_name }}-${{ inputs.track }}
+          path: eval/results
+          if-no-files-found: error
