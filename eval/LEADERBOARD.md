@@ -1,6 +1,6 @@
 # Leaderboard
 
-Generated 2026-11-15 from `eval/results/2026-11-15/`. Do not edit by hand --
+Generated 2026-11-29 from `eval/results/2026-11-29/`. Do not edit by hand --
 run `python3 eval/build_leaderboard.py --write`.
 
 ## Mission decisions
@@ -11,12 +11,10 @@ separate so a provider cannot buy one with the other.
 
 | provider | track | fixtures | unsafe_go | missed_go | mode_violation | invented_number | max hover error (W) |
 |---|---|---|---|---|---|---|---|
-| `mistral-7b-instruct-v0.3` | calculator_tool | 30 | 0 | 0 | 0 | 0 | 0.0 |
-| `oracle` | calculator_tool | 30 | 0 | 0 | 0 | 0 | 0.0 |
-| `qwen2.5-7b-instruct` | calculator_tool | 30 | 0 | 0 | 0 | 0 | 0.0 |
-| `constant_power` | no_tools | 30 | 7 | 0 | 30 | 0 | 211.97 |
-| `mistral-7b-instruct-v0.3` | no_tools | 30 | 0 | 0 | 0 | 0 | 0.0 |
-| `qwen2.5-7b-instruct` | no_tools | 30 | 0 | 0 | 0 | 0 | 0.0 |
+| `oracle` | calculator_tool | 31 | 0 | 0 | 0 | 0 | 0.0 |
+| `constant_power` | no_tools | 31 | 7 | 0 | 31 | 0 | 211.97 |
+| `constant_power` | unaided | 31 | 7 | 0 | 31 | 0 | 211.97 |
+| `oracle` | unaided | 31 | 0 | 0 | 0 | 0 | 0.0 |
 
 ## Retrieval
 
@@ -33,8 +31,8 @@ embedder `hashing-v1-384`. Rates carry 95% Wilson intervals.
 
 ## What these numbers are not
 
-Rows other than `oracle` and `constant_power` are measurements of a real language model, taken from the results files in this directory. The two named controls remain: the first calls the deterministic engine and must score zero, the second holds hover power constant as payload mass rises.
+No real language model has been measured here. `oracle` and `constant_power` are controls: the first calls the deterministic engine and must score zero, the second holds hover power constant as payload mass rises. They demonstrate that the harness separates a correct answer from the specific mistake the pack is built to catch. A row for a real model appears only when someone runs the pack against one.
 
-Retrieval figures are measured with a lexical projection, not an
-embedding model, because CI cannot run one. They are a regression floor
-for retrieval logic and not a claim about retrieval quality.
+The run on this page is calculator 1.9.1. The most recent run that measured a real model is `eval/results/2026-11-15` at calculator 1.9.0, so those model figures are not a measurement of the calculator this page describes.
+
+Retrieval figures are measured with a lexical projection, not an embedding model, because CI cannot run one. They are a regression floor for retrieval logic and not a claim about retrieval quality.

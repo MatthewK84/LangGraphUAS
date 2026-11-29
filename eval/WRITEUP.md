@@ -166,3 +166,14 @@ one CPU-only host, against one frozen pack, as stored under
 `eval/results/2026-11-14/` and `eval/results/2026-11-15/`. They are not a
 provider ranking that survives a different quant, host, or prompt, and they
 are not evidence that a GO from this calculator authorizes a flight.
+
+## The unaided track
+
+The sealed path is why `unsafe_go` and `mode_violation` cannot move with a
+model on either original track. A third track, `unaided`, scores the model's
+own assessment: no override, no narrative substitution, and a prompt that does
+not state the sealed answer. Both offline controls run there, and on the same
+pack `eval/results/2026-11-29/oracle.unaided.json` scores zero on every failure
+count while `eval/results/2026-11-29/constant_power.unaided.json` scores
+`unsafe_go` 7 and `mode_violation` 31, which is what shows those columns
+respond to the answer given. No language model has been measured on it yet.

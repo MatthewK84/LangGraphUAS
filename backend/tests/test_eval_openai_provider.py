@@ -255,11 +255,23 @@ def test_the_request_goes_to_the_configured_base_url() -> None:
     assert seen == ["http://127.0.0.1:8080/v1/chat/completions"]
 
 
-def test_default_selection_is_the_offline_controls() -> None:
+def test_default_selection_is_the_offline_controls_on_every_track() -> None:
+    """Both controls, on their home track and on `unaided`.
+
+    A track with no control that must score zero and no control that must fail
+    cannot show that its scoring works, so the default run covers all three.
+    """
     import run as runner
 
-    names = [provider.name for provider in runner._select_providers(None, None)]
-    assert names == ["oracle", "constant_power"]
+    chosen = runner._select_providers(None, None)
+    assert {provider.name for provider in chosen} == {"oracle", "constant_power"}
+    pairs = {(provider.name, provider.track) for provider in chosen}
+    assert pairs == {
+        ("oracle", "calculator_tool"),
+        ("constant_power", "no_tools"),
+        ("oracle", "unaided"),
+        ("constant_power", "unaided"),
+    }
 
 
 def test_result_filename_keeps_two_tracks_of_one_provider_apart() -> None:
