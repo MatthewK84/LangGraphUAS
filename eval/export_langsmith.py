@@ -8,7 +8,9 @@ the dataset sync: pull-request CI does not run this.
     python3 eval/export_langsmith.py --experiment qwen2.5-7b-instruct.no_tools
     python3 eval/export_langsmith.py --experiment qwen2.5-7b-instruct.no_tools --write
 
-The experiment name is ``{provider}.{track}``. Run outputs are the model
+The experiment name is ``{provider}.{track}``, optionally followed by the
+``-suffix`` that ``langsmith.evaluate`` appends (``eval/langsmith_experiment.py``
+creates experiments named that way). Run outputs are the model
 answer (``decision``, ``mode``, ``hover_power_w``, ``residual_wh``, ``prose``).
 Run inputs carry ``fixture_id``.
 """
@@ -17,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +28,8 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from langsmith_bridge import ExportDisagreementError, report_from_answers  # noqa: E402
+from langsmith_contract import client_from_env  # noqa: E402
+from openai_provider import TRACKS  # noqa: E402
 
 FIXTURES = ROOT / "fixtures" / "missions.jsonl"
 RESULTS = ROOT / "results"
@@ -70,25 +73,15 @@ def runs_from_client(client: Any, experiment: str) -> list[dict[str, Any]]:
     return rows
 
 
-def _split_experiment(name: str) -> tuple[str, str]:
-    provider, separator, track = name.rpartition(".")
-    if not separator or track not in {"no_tools", "calculator_tool"}:
+def split_experiment(name: str) -> tuple[str, str]:
+    """Return ``(provider, track)``. A ``-suffix`` added by ``evaluate`` is dropped."""
+    provider, separator, rest = name.rpartition(".")
+    track = rest.partition("-")[0]
+    if not separator or track not in TRACKS:
         raise SystemExit(
-            "experiment name must be {provider}.{track} with track no_tools or calculator_tool"
+            f"experiment name must be {{provider}}.{{track}}[-suffix] with track in {TRACKS}"
         )
     return provider, track
-
-
-def _client() -> Any:
-    key = os.environ.get("SUAS_LANGSMITH_API_KEY", "").strip()
-    if not key:
-        raise SystemExit("SUAS_LANGSMITH_API_KEY is required; this script is not part of CI")
-    from langsmith import Client
-
-    endpoint = os.environ.get("SUAS_LANGSMITH_ENDPOINT", "").strip()
-    if endpoint:
-        return Client(api_key=key, api_url=endpoint)
-    return Client(api_key=key)
 
 
 def main() -> int:
@@ -97,12 +90,12 @@ def main() -> int:
     parser.add_argument("--experiment", required=True, help="{provider}.{track}")
     parser.add_argument("--write", action="store_true", help="write eval/results/<date>/")
     parsed = parser.parse_args()
-    provider, track = _split_experiment(parsed.experiment)
+    provider, track = split_experiment(parsed.experiment)
     try:
         report = report_from_answers(
             provider,
             track,
-            runs_from_client(_client(), parsed.experiment),
+            runs_from_client(client_from_env(), parsed.experiment),
             fixtures_path=FIXTURES,
         )
     except ExportDisagreementError as exc:

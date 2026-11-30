@@ -2,19 +2,25 @@
 """The LangSmith dataset is a projection of the frozen pack, not a second pack.
 
 Latitude and longitude are dropped here. The committed ``missions.jsonl`` remains
-the contract the scorer reads. This module has no LangSmith dependency, so the
-stripping rule can be tested without a key and without a network.
+the contract the scorer reads. The dataset is named for the pack it holds, so a
+regenerated pack lands in a new dataset instead of rewriting the old one under
+experiments that were scored against it.
+
+Nothing here imports LangSmith at module load. The SDK is imported only when a
+client is built, so the eval scripts and their tests import without it.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-DATASET_NAME: Final[str] = "suas-advisory-eval"
+DATASET_PREFIX: Final[str] = "suas-advisory-eval"
 COORDINATE_KEYS: Final[frozenset[str]] = frozenset({"latitude", "longitude"})
 
 
@@ -57,3 +63,33 @@ def public_example(row: dict[str, Any]) -> dict[str, Any]:
 def examples_for(path: Path) -> list[dict[str, Any]]:
     """Return the dataset body for every committed fixture."""
     return [public_example(row) for row in load_rows(path)]
+
+
+def dataset_name(path: Path) -> str:
+    """Return ``suas-advisory-eval-<calculator version>-<12 hex of the pack's sha256>``."""
+    versions = {str(row["calculator_version"]) for row in load_rows(path)}
+    if len(versions) != 1:
+        raise ValueError(f"fixture pack spans calculator versions {sorted(versions)}")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    return f"{DATASET_PREFIX}-{versions.pop()}-{digest}"
+
+
+def client_from_env() -> Any:
+    """Build a ``langsmith.Client`` from ``SUAS_LANGSMITH_*`` only.
+
+    ``LANGSMITH_API_KEY`` is not read, so an ambient tracing configuration
+    cannot silently become this credential.
+    """
+    key = os.environ.get("SUAS_LANGSMITH_API_KEY", "").strip()
+    if not key:
+        raise SystemExit("SUAS_LANGSMITH_API_KEY is required; this script is not part of CI")
+    try:
+        from langsmith import Client
+    except ImportError as exc:
+        raise SystemExit(
+            "the LangSmith SDK is not installed: pip install langsmith==0.14.12"
+        ) from exc
+    endpoint = os.environ.get("SUAS_LANGSMITH_ENDPOINT", "").strip()
+    if endpoint:
+        return Client(api_key=key, api_url=endpoint)
+    return Client(api_key=key)

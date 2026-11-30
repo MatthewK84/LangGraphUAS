@@ -247,6 +247,26 @@ pip-audit                             # runtime + dev, advisory
 
 </details>
 
+<details>
+<summary><b>LangSmith experiments (optional)</b></summary>
+
+The frozen pack can be synced to LangSmith and any eval provider run there as
+an experiment, scored by the same `mission_scoring` code that writes
+`eval/results/`. Manual only; CI never calls LangSmith. Set
+`SUAS_LANGSMITH_API_KEY` in the environment, then:
+
+```bash
+python3 eval/sync_langsmith_dataset.py
+python3 eval/langsmith_experiment.py --provider oracle --track calculator_tool \
+  --commit "$(git rev-parse HEAD)" \
+  --expect eval/results/2026-11-29/oracle.calculator_tool.json
+```
+
+Dataset naming, scores, metadata and tracing are in
+[`eval/LANGSMITH.md`](eval/LANGSMITH.md).
+
+</details>
+
 ## The performance model
 
 The deterministic engine is an **energy and performance feasibility calculator**.
