@@ -6,6 +6,10 @@ current week's section, creating that section if the week has none. Each line
 names the PRs or issues it records. `backend/tests/test_changelog.py` checks
 the format.
 
+## Week of 2026-11-30
+
+- LangSmith experiments: `eval/langsmith_experiment.py` runs any eval provider and track through `langsmith.evaluate`, with row and experiment scores from `mission_scoring` and metadata naming the calculator version, provider, track and commit; the dataset is named for its pack (`suas-advisory-eval-1.9.1-<digest>`), a repeat sync writes nothing, and export accepts the names `evaluate` gives (#259).
+
 ## Week of 2026-11-23
 
 - Eval quality: the mission pack grows from 31 fixtures to 61 with 35 refusals, taking the 95% upper bound on a clean `unsafe_go` run from 28% to 8%, across energy exhaustion, wind and gust limits, both ends of the temperature envelope, payload capacity, and compound cases verified to clear with either contribution removed; three degenerate controls (`always_no_go`, `always_advisory`, `echo`) are added, and `always_advisory` scoring a clean sheet on all five columns is the measurement gap recorded by `test_eval_mode_coverage.py`, which also pins that the lab configuration is one field short of operational because `cruise_power_w` is still derived while `hover_power_w` reached flight-log grade (#243); mission columns now carry Wilson intervals over the denominator each one can fire on, `eval/compare.py` wires up the `mcnemar` paired test that had been implemented and never called, `eval/run.py --repeats` measures run-to-run spread instead of assuming temperature 0 is deterministic, and a manual `model-eval.yml` workflow serves a checksum-verified GGUF from Hugging Face on a runner whose hardware is recorded (#74, #118).

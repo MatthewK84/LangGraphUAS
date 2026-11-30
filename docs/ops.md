@@ -406,23 +406,26 @@ commit as a new results directory. Do not hand-edit it.
 `tests/test_langsmith_public_eval.py` fails if the file and the generator
 disagree.
 
-LangSmith is a manual workbench for one dataset, `suas-advisory-eval`.
-There is no project URL in this repository. The UI is
-[smith.langchain.com](https://smith.langchain.com), and a project appears there
+LangSmith is a manual workbench. Its dataset is named for the pack it holds,
+`suas-advisory-eval-<calculator version>-<pack digest>`, so a regenerated pack
+gets a new dataset. There is no project URL in this repository. The UI is
+[smith.langchain.com](https://smith.langchain.com), and the dataset appears there
 only after `sync_langsmith_dataset.py` has been run with
 `SUAS_LANGSMITH_API_KEY`. Tracing, when enabled, uses the private project name
 `suas-mission-planner`. The page other people can open without that login is
 the frontend route `/eval`, which is the same record as
-[`eval/LEADERBOARD.md`](../eval/LEADERBOARD.md).
+[`eval/LEADERBOARD.md`](../eval/LEADERBOARD.md). Setup and commands are in
+[`eval/LANGSMITH.md`](../eval/LANGSMITH.md).
 
 The scripts are not part of CI:
 
-- `python3 eval/sync_langsmith_dataset.py` upserts the frozen pack. Latitude
-  and longitude are removed before the request. The credential is
-  `SUAS_LANGSMITH_API_KEY` only.
-- An experiment is named `{provider}.{track}`. Its evaluator should record the
-  integers from `eval/langsmith_bridge.py` (`evaluator_feedback`), not a second
-  scorer.
+- `python3 eval/sync_langsmith_dataset.py` upserts the frozen pack; a second
+  run writes nothing. Latitude and longitude are removed before the request.
+  The credential is `SUAS_LANGSMITH_API_KEY` only.
+- `python3 eval/langsmith_experiment.py --provider P --track T --commit SHA`
+  runs a provider through `langsmith.evaluate`. Its evaluators record the
+  integers from `eval/langsmith_bridge.py`, not a second scorer, and
+  `--expect FILE` fails unless the scores equal a committed result.
 - `python3 eval/export_langsmith.py --experiment NAME --write` scores the run
   with `mission_scoring.score_one` and writes
   `eval/results/<date>/{provider}.{track}.json` only when every fixture is
