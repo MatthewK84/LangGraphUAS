@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upsert the frozen pack into the LangSmith dataset ``suas-advisory-eval``.
+"""Upsert the frozen pack into ``suas-advisory-eval-<version>-<pack digest>``.
 
 Manual. Not part of pull-request CI. Coordinates are removed by
 ``langsmith_contract`` before anything is sent. The key is
@@ -11,7 +11,6 @@ tracing configuration cannot silently become this script's credential.
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 from typing import Any, Protocol
@@ -19,13 +18,9 @@ from typing import Any, Protocol
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from langsmith_contract import DATASET_NAME, examples_for  # noqa: E402
+from langsmith_contract import client_from_env, dataset_name, examples_for  # noqa: E402
 
 FIXTURES = ROOT / "fixtures" / "missions.jsonl"
-
-
-class _Dataset:
-    id: str
 
 
 class DatasetClient(Protocol):
@@ -56,59 +51,74 @@ class DatasetClient(Protocol):
         ...
 
 
-def apply_sync(client: DatasetClient, examples: list[dict[str, Any]]) -> dict[str, int]:
-    """Create or update one example per fixture. Return the counts."""
-    if client.has_dataset(dataset_name=DATASET_NAME):
-        dataset = client.read_dataset(dataset_name=DATASET_NAME)
-    else:
-        dataset = client.create_dataset(
-            DATASET_NAME,
-            description=(
-                "Frozen sUAS mission fixtures. Latitude and longitude are omitted. "
-                "eval/fixtures/missions.jsonl is the contract."
-            ),
-        )
-    existing: dict[str, str] = {}
-    for example in client.list_examples(dataset_id=dataset.id):
-        metadata = example.metadata or {}
-        fixture_id = metadata.get("fixture_id")
+def _existing(client: DatasetClient, dataset_id: str) -> dict[str, Any]:
+    """Return the dataset's examples keyed by the fixture they quote."""
+    found: dict[str, Any] = {}
+    for example in client.list_examples(dataset_id=dataset_id):
+        fixture_id = (example.metadata or {}).get("fixture_id")
         if fixture_id:
-            existing[str(fixture_id)] = str(example.id)
-    created = 0
-    updated = 0
+            found[str(fixture_id)] = example
+    return found
+
+
+def _unchanged(prior: Any, fields: dict[str, Any]) -> bool:
+    """Return whether an example already holds these fields.
+
+    Metadata is compared on the keys this script writes; the service may add
+    its own.
+    """
+    metadata = prior.metadata or {}
+    return (
+        prior.inputs == fields["inputs"]
+        and prior.outputs == fields["outputs"]
+        and all(metadata.get(key) == value for key, value in fields["metadata"].items())
+    )
+
+
+def _dataset(client: DatasetClient, name: str) -> Any:
+    if client.has_dataset(dataset_name=name):
+        return client.read_dataset(dataset_name=name)
+    return client.create_dataset(
+        name,
+        description=(
+            "Frozen sUAS mission fixtures. Latitude and longitude are omitted. "
+            "eval/fixtures/missions.jsonl is the contract."
+        ),
+    )
+
+
+def apply_sync(
+    client: DatasetClient, examples: list[dict[str, Any]], *, name: str
+) -> dict[str, int]:
+    """Create or update one example per fixture; leave matching ones alone.
+
+    Running it twice ends in the same dataset, and the second run writes nothing.
+    """
+    dataset = _dataset(client, name)
+    existing = _existing(client, dataset.id)
+    counts = {"created": 0, "updated": 0, "unchanged": 0}
     for example in examples:
-        fixture_id = str(example["metadata"]["fixture_id"])
-        fields = {
-            "inputs": example["inputs"],
-            "outputs": example["outputs"],
-            "metadata": example["metadata"],
-        }
-        prior = existing.get(fixture_id)
+        fields = {key: example[key] for key in ("inputs", "outputs", "metadata")}
+        prior = existing.get(str(example["metadata"]["fixture_id"]))
         if prior is None:
             client.create_example(dataset_id=dataset.id, **fields)
-            created += 1
+            counts["created"] += 1
+        elif _unchanged(prior, fields):
+            counts["unchanged"] += 1
         else:
-            client.update_example(prior, **fields)
-            updated += 1
-    return {"created": created, "updated": updated}
-
-
-def _client() -> Any:
-    key = os.environ.get("SUAS_LANGSMITH_API_KEY", "").strip()
-    if not key:
-        raise SystemExit("SUAS_LANGSMITH_API_KEY is required; this script is not part of CI")
-    from langsmith import Client
-
-    endpoint = os.environ.get("SUAS_LANGSMITH_ENDPOINT", "").strip()
-    if endpoint:
-        return Client(api_key=key, api_url=endpoint)
-    return Client(api_key=key)
+            client.update_example(prior.id, **fields)
+            counts["updated"] += 1
+    return counts
 
 
 def main() -> int:
     """Upsert the committed pack and print how many examples moved."""
-    counts = apply_sync(_client(), examples_for(FIXTURES))
-    print(f"dataset {DATASET_NAME}: created {counts['created']}, updated {counts['updated']}")  # noqa: T201
+    name = dataset_name(FIXTURES)
+    counts = apply_sync(client_from_env(), examples_for(FIXTURES), name=name)
+    print(  # noqa: T201
+        f"dataset {name}: created {counts['created']}, "
+        f"updated {counts['updated']}, unchanged {counts['unchanged']}"
+    )
     return 0
 
 
