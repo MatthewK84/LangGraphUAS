@@ -27,6 +27,7 @@ _CRUISE: Final = (
     "payload.power_draw_w",
     "payload.weight_kg",
 )
+_MANEUVER: Final = (*_PHASE, "aircraft.cruise_speed_mps")
 _TOTAL: Final = tuple(sorted({*_PHASE, *_CRUISE}))
 
 # Which reference fields each figure is computed from. Not trusted on its own:
@@ -40,6 +41,7 @@ WATT_FIGURE_INPUTS: Final[Mapping[str, tuple[str, ...]]] = {
     "energy_breakdown.cruise_wh": _CRUISE,
     "energy_breakdown.hover_wh": _PHASE,
     "energy_breakdown.descent_wh": _PHASE,
+    "energy_breakdown.maneuver_wh": _MANEUVER,
     "energy_breakdown.total_wh": _TOTAL,
     "battery_check.energy_required_wh": _TOTAL,
     "battery_check.usable_capacity_wh": ("aircraft.battery_wh",),

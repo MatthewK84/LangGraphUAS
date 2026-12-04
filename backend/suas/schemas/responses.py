@@ -114,6 +114,8 @@ class EnergyBreakdown(BaseModel):
     cruise_wh: float
     hover_wh: float
     descent_wh: float
+    # Default 0.0: a plan stored before calculator 1.10.0 charged nothing for it.
+    maneuver_wh: float = 0.0
     total_wh: float
 
 

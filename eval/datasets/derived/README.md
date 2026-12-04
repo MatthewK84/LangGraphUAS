@@ -44,7 +44,9 @@ The second command prints the SHA-256 that belongs in the manifest.
 `local_time` come from the record's `parameters.csv` unchanged. Everything else
 is measured over the motor-on window by `suas.eval.flight_energy`:
 `ground_elevation_m` (median altitude with motors off), `motor_on_s`,
-`energy_wh`, `distance_m` (horizontal), seconds per phase (`climb_s`,
+`energy_wh`, `distance_m` (horizontal), `legs` (stop-to-stop horizontal legs:
+each starts at cruise speed, 3 m/s, and ends at hover speed, 1.5 m/s), seconds
+per phase (`climb_s`,
 `cruise_s`, `hover_s`, `descent_s`, `transition_s`, `ground_s`), time-weighted
 `cruise_power_w` and `hover_power_w` with their interval counts (empty below 15),
 `surface_wind_mps` (empty below 5 motors-off samples), `pre_arm_samples`,

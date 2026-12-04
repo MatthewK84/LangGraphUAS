@@ -21,6 +21,10 @@ class MissionParams(BaseModel):
     elevation_m: float
     latitude: float = Field(ge=-90.0, le=90.0)
     longitude: float = Field(ge=-180.0, le=180.0)
+    # Stop-to-stop legs: each one accelerates from rest and brakes back to it,
+    # which costs time that distance / speed does not (calculate_maneuver_seconds).
+    # One is the least a flight with any distance has. Not editable at sign-off.
+    legs: int = Field(default=1, ge=1, le=100)
 
 
 class MissionRequest(BaseModel):
