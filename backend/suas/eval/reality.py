@@ -12,9 +12,9 @@ How the comparison is built, and why:
   route flights, the way an operator would derive them from their own logs. The
   scored flights all carry a payload, so every scored figure goes through the
   calculator's mass correction and none was used to fit it.
-- **Give the planner the route that was flown.** Distance and hover time are the
-  measured ones, so the error is the energy model's, not an operator's guess at
-  the route. Climb and descent use the planner's own defaults, because that is
+- **Give the planner the route that was flown.** Distance, hover time and the
+  number of stop-to-stop legs are the measured ones, so the error is the energy
+  model's, not an operator's guess at the route. Climb and descent use the planner's own defaults, because that is
   what the product does when it is not told the aircraft's real rates.
 - **Run the real path.** Each prediction is ``assess_mission`` on an airframe
   built in memory, not a reimplementation of its physics.
@@ -41,11 +41,17 @@ from typing import Final
 from suas.calculations.assessment import (
     CALCULATOR_VERSION,
     DEFAULT_CLIMB_EFFICIENCY,
+    DEFAULT_HORIZONTAL_ACCEL_MPS2,
+    DEFAULT_STOP_SETTLE_S,
     DEFAULT_VERTICAL_SPEED_MPS,
     assess_mission,
 )
 from suas.calculations.battery import DEFAULT_RESERVE_PERCENT
-from suas.calculations.physics import calculate_air_density_ratio, calculate_density_altitude
+from suas.calculations.physics import (
+    calculate_air_density_ratio,
+    calculate_density_altitude,
+    calculate_maneuver_seconds,
+)
 from suas.errors import EvalDataError
 from suas.eval.stats import Interval, wilson
 from suas.schemas.domain import Aircraft, Payload
@@ -107,6 +113,9 @@ class MeasuredFlight:
     cruise_power_w: float | None
     hover_power_w: float | None
     surface_wind_mps: float | None
+    legs: int | None
+    # Seconds moving faster than hover speed: the cruise and transition phases.
+    horizontal_s: float | None
 
     @property
     def takeoff_mass_kg(self) -> float:
@@ -215,6 +224,25 @@ def _required(row: Mapping[str, str], key: str) -> float:
     return value
 
 
+def _count(row: Mapping[str, str], key: str) -> int | None:
+    """Return a whole-number cell, None for an empty one, or raise naming it."""
+    value: float | None = _cell(row, key)
+    if value is None:
+        return None
+    if not value.is_integer() or value < 0.0:
+        raise EvalDataError(f"{key!r} is not a count: {row[key]!r}")
+    return int(value)
+
+
+def _horizontal_s(row: Mapping[str, str]) -> float | None:
+    """Return cruise plus transition seconds, or None if either is missing."""
+    cruise: float | None = _cell(row, "cruise_s")
+    transition: float | None = _cell(row, "transition_s")
+    if cruise is None or transition is None:
+        return None
+    return cruise + transition
+
+
 def parse_flight(row: Mapping[str, str]) -> MeasuredFlight:
     """Return one parsed row of the derived table."""
     return MeasuredFlight(
@@ -231,6 +259,8 @@ def parse_flight(row: Mapping[str, str]) -> MeasuredFlight:
         cruise_power_w=_cell(row, "cruise_power_w"),
         hover_power_w=_cell(row, "hover_power_w"),
         surface_wind_mps=_cell(row, "surface_wind_mps"),
+        legs=_count(row, "legs"),
+        horizontal_s=_horizontal_s(row),
     )
 
 
@@ -348,6 +378,11 @@ def eval_airframe(calibration: Calibration, cruise_speed_mps: float) -> Aircraft
     )
 
 
+def _planner_legs(flight: MeasuredFlight) -> int:
+    """Return the legs the planner is told: as measured, and never fewer than one."""
+    return max(flight.legs or 0, 1)
+
+
 def _planner_wind(flight: MeasuredFlight, wind: WindInput) -> float | None:
     """Return the wind the planner is told, or None if this flight has no reading."""
     if wind is WindInput.CALM:
@@ -367,6 +402,7 @@ def predict(
         elevation_m=elevation,
         latitude=SITE_LATITUDE,
         longitude=SITE_LONGITUDE,
+        legs=_planner_legs(flight),
     )
     weather = WeatherReading(
         temperature_c=isa_temperature_c(elevation),
@@ -391,14 +427,23 @@ def predict(
 def profile_seconds(flight: MeasuredFlight, result: Calculations) -> float:
     """Return the flight time the calculator's profile implies.
 
-    Cruise at the achievable ground speed, the hover time as given, and climb and
-    descent at the planner's default vertical speed. Comparing it with the
-    measured motor-on time separates "the route took longer than modeled" from
-    "the aircraft drew more power than modeled".
+    Cruise at the achievable ground speed, the hover time as given, climb and
+    descent at the planner's default vertical speed, and the maneuver time for
+    the measured legs. Comparing it with the measured motor-on time separates
+    "the route took longer than modeled" from "the aircraft drew more power than
+    modeled".
     """
-    cruise_s: float = (flight.distance_m or 0.0) / result.ground_speed_mps
+    distance_m: float = flight.distance_m or 0.0
+    cruise_s: float = distance_m / result.ground_speed_mps
     vertical_s: float = 2.0 * (flight.commanded_altitude_m or 0.0) / DEFAULT_VERTICAL_SPEED_MPS
-    return cruise_s + (flight.hover_s or 0.0) + vertical_s
+    maneuver_s: float = calculate_maneuver_seconds(
+        distance_m=distance_m,
+        legs=_planner_legs(flight),
+        speed_mps=flight.commanded_speed_mps,
+        accel_mps2=DEFAULT_HORIZONTAL_ACCEL_MPS2,
+        settle_s=DEFAULT_STOP_SETTLE_S,
+    )
+    return cruise_s + (flight.hover_s or 0.0) + vertical_s + maneuver_s
 
 
 def score_flights(
@@ -520,6 +565,56 @@ def mass_exponents(flights: Sequence[MeasuredFlight]) -> dict[str, object]:
     }
 
 
+def _line(points: Sequence[tuple[float, float]]) -> tuple[float, float] | None:
+    """Return the least-squares ``(slope, intercept)`` of y on x, or None if unsupported.
+
+    Unsupported is fewer than ``MIN_CALIBRATION_FLIGHTS`` points, or x never varying.
+    """
+    if len(points) < MIN_CALIBRATION_FLIGHTS:
+        return None
+    x_bar: float = mean(x for x, _ in points)
+    y_bar: float = mean(y for _, y in points)
+    spread: float = sum((x - x_bar) ** 2 for x, _ in points)
+    if spread <= 0.0:
+        return None
+    slope: float = sum((x - x_bar) * (y - y_bar) for x, y in points) / spread
+    return slope, y_bar - slope * x_bar
+
+
+def _leg_excess_points(flights: Iterable[MeasuredFlight]) -> list[tuple[float, float]]:
+    """Return ``(speed, seconds per leg beyond distance / speed)`` per route flight."""
+    points: list[tuple[float, float]] = []
+    for flight in flights:
+        if not flight.legs or flight.horizontal_s is None or flight.distance_m is None:
+            continue
+        excess_s: float = flight.horizontal_s - flight.distance_m / flight.commanded_speed_mps
+        points.append((flight.commanded_speed_mps, excess_s / flight.legs))
+    return points
+
+
+def maneuver_fit(flights: Sequence[MeasuredFlight]) -> dict[str, object]:
+    """Return the acceleration and settle these flights imply, beside the calculator's.
+
+    Each leg costs ``speed / accel + settle`` beyond ``distance / speed``, so the
+    excess per leg against speed is a line with slope ``1 / accel`` and intercept
+    ``settle``. Pass unladen flights only: they fit the calculator's defaults, and
+    the laden ones are scored against them.
+    """
+    points: list[tuple[float, float]] = _leg_excess_points(flights)
+    line: tuple[float, float] | None = _line(points)
+    accel_mps2: float | None = None
+    settle_s: float | None = None
+    if line is not None and line[0] > 0.0:
+        accel_mps2, settle_s = 1.0 / line[0], line[1]
+    return {
+        "flights": len(points),
+        "accel_mps2": _rounded(accel_mps2),
+        "settle_s": _rounded(settle_s),
+        "calculator_accel_mps2": DEFAULT_HORIZONTAL_ACCEL_MPS2,
+        "calculator_settle_s": DEFAULT_STOP_SETTLE_S,
+    }
+
+
 def _rounded(value: float | None) -> float | None:
     """Return a value rounded for a stable report, keeping None."""
     return None if value is None else round(value, _PLACES)
@@ -615,6 +710,9 @@ def build_report(flights: Sequence[MeasuredFlight], derived_sha256: str) -> dict
         "planner_defaults": {
             "vertical_speed_mps": DEFAULT_VERTICAL_SPEED_MPS,
             "climb_efficiency": DEFAULT_CLIMB_EFFICIENCY,
+            "horizontal_accel_mps2": DEFAULT_HORIZONTAL_ACCEL_MPS2,
+            "stop_settle_s": DEFAULT_STOP_SETTLE_S,
+            "legs": "measured per flight",
             "temperature": "ISA at each flight's launch elevation",
         },
         "site_elevation_m": _rounded(site_m),
@@ -635,4 +733,5 @@ def build_report(flights: Sequence[MeasuredFlight], derived_sha256: str) -> dict
             wind.value: _wind_section(split, calibration, wind, site_m) for wind in WindInput
         },
         "mass_exponent": mass_exponents([*split.cruise_calibration, *split.held_out]),
+        "maneuver": maneuver_fit(split.cruise_calibration),
     }

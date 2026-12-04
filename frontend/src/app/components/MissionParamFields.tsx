@@ -7,10 +7,12 @@ interface MissionParamFieldsProps {
   readonly hoverTimeS: string;
   readonly targetAltitudeM: string;
   readonly elevationM: string;
+  readonly legs: string;
   readonly onDistanceChange: (value: string) => void;
   readonly onHoverTimeChange: (value: string) => void;
   readonly onTargetAltitudeChange: (value: string) => void;
   readonly onElevationChange: (value: string) => void;
+  readonly onLegsChange: (value: string) => void;
 }
 
 export function MissionParamFields(
@@ -21,10 +23,12 @@ export function MissionParamFields(
     hoverTimeS,
     targetAltitudeM,
     elevationM,
+    legs,
     onDistanceChange,
     onHoverTimeChange,
     onTargetAltitudeChange,
     onElevationChange,
+    onLegsChange,
   } = props;
   return (
     <>
@@ -54,6 +58,14 @@ export function MissionParamFields(
           label="Elevation (m MSL)"
           value={elevationM}
           onChange={onElevationChange}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          id="legs"
+          label="Legs (stop to stop)"
+          value={legs}
+          onChange={onLegsChange}
         />
       </div>
     </>

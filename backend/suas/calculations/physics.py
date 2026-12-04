@@ -8,6 +8,7 @@ engineering approximations for energy feasibility, not certified performance
 data. See the data-provenance section of the README.
 """
 
+import math
 from typing import Final
 
 _METERS_PER_FOOT: Final[float] = 0.3048
@@ -194,3 +195,72 @@ def calculate_descent_energy(
         return 0.0
     descent_time_s: float = height_m / vertical_speed_mps
     return round(((hover_power_w + payload_power_w) * descent_time_s) / _SECONDS_PER_HOUR, 2)
+
+
+def _leg_overhead_s(leg_m: float, speed_mps: float, accel_mps2: float) -> float:
+    """Return the seconds one rest-to-rest leg takes beyond ``leg_m / speed_mps``.
+
+    A leg long enough to reach ``speed_mps`` spends ``speed / accel`` seconds
+    accelerating and as long braking, covering ``speed**2 / accel`` meters that
+    cruise would cover in half that time, so it costs ``speed / accel`` extra. A
+    shorter leg never reaches cruise speed: it accelerates for half its length and
+    brakes for the other half, taking ``2 * sqrt(leg / accel)``.
+    """
+    if leg_m >= speed_mps * speed_mps / accel_mps2:
+        return speed_mps / accel_mps2
+    return 2.0 * math.sqrt(leg_m / accel_mps2) - leg_m / speed_mps
+
+
+def calculate_maneuver_seconds(
+    *,
+    distance_m: float,
+    legs: int,
+    speed_mps: float,
+    accel_mps2: float,
+    settle_s: float,
+) -> float:
+    """Return the time a route's stops add beyond flying its distance at cruise.
+
+    ``distance / speed`` assumes the aircraft is at cruise speed for the whole
+    route. Each stop-to-stop leg also has to accelerate from rest, brake back to
+    rest, and hold position briefly before the next leg. On the CMU Matrice 100
+    delivery record, flights took 1.23 times the time ``distance / speed``
+    implies, and the excess grew with speed as this term does (eval/REALITY.md).
+
+    Uses airspeed rather than ground speed, so a headwind input, which lowers the
+    modeled ground speed, does not also shrink the overhead.
+
+    Args:
+        distance_m: Total horizontal distance in meters, split evenly over legs.
+        legs: Stop-to-stop legs on the route.
+        speed_mps: Cruise airspeed in meters per second.
+        accel_mps2: Horizontal acceleration and braking rate in m/s^2.
+        settle_s: Seconds held at each stop before the next leg.
+    """
+    if distance_m <= 0.0 or legs <= 0 or speed_mps <= 0.0 or accel_mps2 <= 0.0:
+        return 0.0
+    per_leg_s: float = _leg_overhead_s(distance_m / legs, speed_mps, accel_mps2)
+    return legs * (per_leg_s + settle_s)
+
+
+def calculate_maneuver_energy(
+    *,
+    maneuver_s: float,
+    hover_power_w: float,
+    payload_power_w: float,
+) -> float:
+    """Return energy in watt-hours for the time a route's stops add.
+
+    Charged at hover power. The stop itself is a hover, and the slow ends of each
+    leg are close to it. Accelerating draws more than cruise and braking less;
+    hover power is at or above cruise power for every airframe in the catalog,
+    which tests/test_maneuver.py pins, so the charge does not undercount them.
+
+    Args:
+        maneuver_s: Seconds from ``calculate_maneuver_seconds``.
+        hover_power_w: Condition-corrected hover power in watts.
+        payload_power_w: Payload power draw in watts.
+    """
+    if maneuver_s <= 0.0:
+        return 0.0
+    return round(((hover_power_w + payload_power_w) * maneuver_s) / _SECONDS_PER_HOUR, 2)

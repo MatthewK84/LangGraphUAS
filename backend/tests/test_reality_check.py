@@ -21,6 +21,7 @@ from suas.eval.reality import (
     build_report,
     calibrate,
     fit_exponent,
+    maneuver_fit,
     nearest_rank,
     parse_flight,
     predict,
@@ -52,6 +53,8 @@ def _flight(number: int = 1, **changes: object) -> MeasuredFlight:
         cruise_power_w=500.0,
         hover_power_w=520.0,
         surface_wind_mps=1.5,
+        legs=3,
+        horizontal_s=80.0,
     )
     return dataclasses.replace(base, **changes)
 
@@ -82,6 +85,9 @@ def _row(**changes: str) -> dict[str, str]:
         "cruise_power_w": "560.0",
         "hover_power_w": "575.0",
         "surface_wind_mps": "",
+        "legs": "3",
+        "cruise_s": "52.5",
+        "transition_s": "9.5",
     }
     row.update(changes)
     return row
@@ -96,6 +102,19 @@ def test_a_row_parses_with_empty_cells_as_none() -> None:
     assert flight.payload_kg == pytest.approx(0.5)
     assert flight.takeoff_mass_kg == pytest.approx(4.18)
     assert flight.surface_wind_mps is None
+    assert flight.legs == 3
+    assert flight.horizontal_s == pytest.approx(62.0)
+
+
+def test_a_flight_missing_a_phase_has_no_horizontal_time() -> None:
+    assert parse_flight(_row(transition_s="")).horizontal_s is None
+    assert parse_flight(_row(legs="")).legs is None
+
+
+@pytest.mark.parametrize("bad", ["2.5", "-1"])
+def test_a_leg_count_that_is_not_a_count_is_refused(bad: str) -> None:
+    with pytest.raises(EvalDataError, match="legs"):
+        parse_flight(_row(legs=bad))
 
 
 @pytest.mark.parametrize("bad", ["nan", "inf", "seven"])
@@ -318,3 +337,51 @@ def test_the_report_names_its_inputs_and_both_wind_inputs() -> None:
     assert isinstance(exponent, dict)
     assert exponent["model"] == 1.5
     assert not math.isnan(float(str(exponent["cruise_pooled"])))
+
+
+# --- maneuver ------------------------------------------------------------------
+
+
+def test_the_planner_is_given_the_measured_legs() -> None:
+    one = predict(_flight(legs=1), CALIBRATION, 0.0, SITE_M)
+    three = predict(_flight(legs=3), CALIBRATION, 0.0, SITE_M)
+    assert three.energy_breakdown.maneuver_wh > one.energy_breakdown.maneuver_wh
+    # No measured legs is still a route with a start and an end: one leg.
+    none = predict(_flight(legs=None), CALIBRATION, 0.0, SITE_M)
+    assert none.energy_breakdown.maneuver_wh == one.energy_breakdown.maneuver_wh
+
+
+def test_profile_time_includes_each_legs_overhead() -> None:
+    flight = _flight(legs=2, commanded_altitude_m=0.0, hover_s=0.0)
+    result = predict(flight, CALIBRATION, 0.0, SITE_M)
+    # 460 m at 8 m/s, plus two 230 m legs that each reach 8 m/s: 4 s + 1 s.
+    assert profile_seconds(flight, result) == pytest.approx(460.0 / 8.0 + 2 * 5.0)
+
+
+def _timed(number: int, speed: float, legs: int, accel: float, settle: float) -> MeasuredFlight:
+    """Return a flight whose horizontal time is exactly what the given term implies."""
+    per_leg_s: float = speed / accel + settle
+    return _flight(
+        number,
+        payload_kg=0.0,
+        commanded_speed_mps=speed,
+        legs=legs,
+        horizontal_s=460.0 / speed + legs * per_leg_s,
+    )
+
+
+def test_maneuver_fit_recovers_a_planted_acceleration_and_settle() -> None:
+    flights = [_timed(n, 4.0 + 2 * n, 3 + n % 2, accel=2.5, settle=0.8) for n in range(5)]
+    fit = maneuver_fit(flights)
+    assert fit["flights"] == 5
+    assert fit["accel_mps2"] == pytest.approx(2.5)
+    assert fit["settle_s"] == pytest.approx(0.8)
+
+
+def test_maneuver_fit_says_nothing_it_cannot_support() -> None:
+    too_few = [_timed(n, 4.0 + n, 3, accel=2.0, settle=1.0) for n in range(2)]
+    assert maneuver_fit(too_few)["accel_mps2"] is None
+    one_speed = [_timed(n, 8.0, 3, accel=2.0, settle=1.0) for n in range(4)]
+    assert maneuver_fit(one_speed)["accel_mps2"] is None
+    no_legs = [_flight(n, legs=0) for n in range(4)]
+    assert maneuver_fit(no_legs)["flights"] == 0

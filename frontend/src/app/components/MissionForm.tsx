@@ -31,6 +31,10 @@ interface MissionFormProps {
 /** Five places is about 1.1 m of latitude, near a phone GPS fix. */
 const COORDINATE_DECIMALS = 5;
 
+/** The backend's bounds for MissionParams.legs. */
+const MIN_LEGS = 1;
+const MAX_LEGS = 100;
+
 function toOptions(
   items: readonly { readonly id: string; readonly name: string }[],
 ): readonly SelectOption[] {
@@ -42,6 +46,15 @@ function parseParam(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** A whole number of legs within the backend's bounds, or null. */
+function parseLegs(value: string): number | null {
+  const parsed = Number(value);
+  if (value.trim() === "" || !Number.isInteger(parsed)) {
+    return null;
+  }
+  return parsed >= MIN_LEGS && parsed <= MAX_LEGS ? parsed : null;
+}
+
 interface RawParams {
   readonly distanceM: string;
   readonly hoverTimeS: string;
@@ -49,9 +62,13 @@ interface RawParams {
   readonly elevationM: string;
   readonly latitude: string;
   readonly longitude: string;
+  readonly legs: string;
 }
 
-function buildMissionParams(raw: RawParams): MissionParams | null {
+function buildMissionParams(
+  raw: RawParams,
+  legs: number,
+): MissionParams | null {
   const distance = parseParam(raw.distanceM);
   const hover = parseParam(raw.hoverTimeS);
   const altitude = parseParam(raw.targetAltitudeM);
@@ -75,6 +92,7 @@ function buildMissionParams(raw: RawParams): MissionParams | null {
     elevation_m: elevation,
     latitude: lat,
     longitude: lon,
+    legs,
   };
 }
 
@@ -94,7 +112,14 @@ function buildMissionRequest(
       error: "Select an aircraft and payload before analyzing.",
     };
   }
-  const missionParams = buildMissionParams(raw);
+  const legs = parseLegs(raw.legs);
+  if (legs === null) {
+    return {
+      ok: false,
+      error: `Legs must be a whole number from ${String(MIN_LEGS)} to ${String(MAX_LEGS)}.`,
+    };
+  }
+  const missionParams = buildMissionParams(raw, legs);
   if (missionParams === null) {
     return {
       ok: false,
@@ -159,6 +184,7 @@ export function MissionForm(props: MissionFormProps): JSX.Element {
   const [hoverTimeS, setHoverTimeS] = useState("600");
   const [targetAltitudeM, setTargetAltitudeM] = useState("120");
   const [elevationM, setElevationM] = useState("0");
+  const [legs, setLegs] = useState("1");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -195,6 +221,7 @@ export function MissionForm(props: MissionFormProps): JSX.Element {
       elevationM,
       latitude,
       longitude,
+      legs,
     });
     if (!result.ok) {
       setFormError(result.error);
@@ -241,10 +268,12 @@ export function MissionForm(props: MissionFormProps): JSX.Element {
           hoverTimeS={hoverTimeS}
           targetAltitudeM={targetAltitudeM}
           elevationM={elevationM}
+          legs={legs}
           onDistanceChange={setDistanceM}
           onHoverTimeChange={setHoverTimeS}
           onTargetAltitudeChange={setTargetAltitudeM}
           onElevationChange={setElevationM}
+          onLegsChange={setLegs}
         />
         <LocationFields
           latitude={latitude}

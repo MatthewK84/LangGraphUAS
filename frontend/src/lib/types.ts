@@ -31,6 +31,8 @@ export interface EnergyBreakdown {
   readonly cruise_wh: number;
   readonly hover_wh: number;
   readonly descent_wh: number;
+  /** Accelerating, braking and holding at each stop-to-stop leg. */
+  readonly maneuver_wh: number;
   readonly total_wh: number;
 }
 
@@ -222,6 +224,8 @@ export interface MissionParams {
   readonly elevation_m: number;
   readonly latitude: number;
   readonly longitude: number;
+  /** Stop-to-stop legs, 1 to 100: each one starts and ends at rest. */
+  readonly legs: number;
 }
 
 export interface MissionRequest {

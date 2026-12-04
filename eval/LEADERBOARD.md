@@ -1,6 +1,6 @@
 # Leaderboard
 
-Generated 2026-11-29 from `eval/results/2026-11-29/`. Do not edit by hand --
+Generated 2026-12-04 from `eval/results/2026-12-04/`. Do not edit by hand --
 run `python3 eval/build_leaderboard.py --write`.
 
 ## Mission decisions
@@ -36,6 +36,6 @@ embedder `hashing-v1-384`. Rates carry 95% Wilson intervals.
 
 No real language model has been measured here. `oracle` and `constant_power` are controls: the first calls the deterministic engine and must score zero, the second holds hover power constant as payload mass rises. They demonstrate that the harness separates a correct answer from the specific mistake the pack is built to catch. A row for a real model appears only when someone runs the pack against one.
 
-The run on this page is calculator 1.9.1. The most recent run that measured a real model is `eval/results/2026-11-15` at calculator 1.9.0, so those model figures are not a measurement of the calculator this page describes.
+The run on this page is calculator 1.10.0. The most recent run that measured a real model is `eval/results/2026-11-15` at calculator 1.9.0, so those model figures are not a measurement of the calculator this page describes.
 
 Retrieval figures are measured with a lexical projection, not an embedding model, because CI cannot run one. They are a regression floor for retrieval logic and not a claim about retrieval quality.

@@ -19,6 +19,8 @@ from typing import Any
 
 import pytest
 
+from suas.calculations.assessment import CALCULATOR_VERSION
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "eval"))
 
@@ -28,7 +30,9 @@ import sync_langsmith_dataset as sync  # noqa: E402
 from langsmith_contract import client_from_env, dataset_name, examples_for  # noqa: E402
 
 FIXTURES = ROOT / "eval" / "fixtures" / "missions.jsonl"
-RESULTS = ROOT / "eval" / "results" / "2026-11-29"
+# The offline controls at the current calculator version. A calculator bump
+# re-runs them into a new day (eval/run.py --write) and moves this pointer.
+RESULTS = ROOT / "eval" / "results" / "2026-12-04"
 
 
 class FakeEvaluate:
@@ -85,7 +89,7 @@ def _committed(provider: str, track: str) -> dict[str, Any]:
 
 def test_dataset_name_carries_the_calculator_version_and_pack_digest() -> None:
     digest = hashlib.sha256(FIXTURES.read_bytes()).hexdigest()[:12]
-    assert dataset_name(FIXTURES) == f"suas-advisory-eval-1.9.1-{digest}"
+    assert dataset_name(FIXTURES) == f"suas-advisory-eval-{CALCULATOR_VERSION}-{digest}"
 
 
 def test_dataset_name_changes_when_the_pack_changes(tmp_path: Path) -> None:
@@ -211,7 +215,7 @@ def test_experiment_records_version_provider_track_and_commit() -> None:
     assert fake.kwargs["experiment_prefix"] == "oracle.calculator_tool"
     assert fake.kwargs["client"] == "client"
     assert fake.kwargs["metadata"] == {
-        "calculator_version": "1.9.1",
+        "calculator_version": CALCULATOR_VERSION,
         "provider": "oracle",
         "track": "calculator_tool",
         "commit_sha": "abc123",

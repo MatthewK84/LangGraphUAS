@@ -58,9 +58,11 @@ What follows is measured from `main`, not from the plan.
 - **The calculator is measured against real flights.** A report-only track
   scores its energy figure against battery energy from 128 held-out flights of a
   public CC BY 4.0 Matrice 100 record (`eval/REALITY.md`). With no wind input it
-  under-predicts 127 of 128 by 13.1% on average, 21 of them by more than the 20%
-  reserve, all at 10 to 12 m/s; the gap is flight time the profile model does not
-  charge for, not power.
+  under-predicted 127 of 128 by 13.1% on average, 21 of them by more than the 20%
+  reserve, all at 10 to 12 m/s; the gap was flight time the profile model did not
+  charge for, not power (#260). Calculator 1.10.0 charges each stop-to-stop leg
+  for accelerating, braking and a brief hold, which takes the held-out bias to
+  −1.6% with none over the reserve (#261).
 
 ### Blocking operational mode
 

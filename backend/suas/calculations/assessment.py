@@ -4,7 +4,8 @@ Combines the individual physics and battery calculations into a single
 deterministic result. Kept pure so it is trivial to unit test (Principle 7).
 
 The model corrects power for all-up mass and air density, charges energy for
-climb and descent, penalizes cruise for a worst-case headwind, derates battery
+climb and descent and for the time each stop-to-stop leg spends accelerating,
+braking and holding position, penalizes cruise for a worst-case headwind, derates battery
 capacity when cold, and checks gusts and cold limits as well as steady wind and
 heat. An earlier revision did none of these, and every one of those omissions
 biased the result toward GO.
@@ -35,6 +36,8 @@ from suas.calculations.physics import (
     calculate_descent_energy,
     calculate_energy_required,
     calculate_ground_speed,
+    calculate_maneuver_energy,
+    calculate_maneuver_seconds,
     scale_power_for_conditions,
 )
 from suas.config import get_settings
@@ -56,11 +59,20 @@ from suas.schemas.responses import (
 DEFAULT_VERTICAL_SPEED_MPS: float = 3.0
 DEFAULT_CLIMB_EFFICIENCY: float = 0.6
 
+# Horizontal acceleration and braking rate, and the hold at each stop, for the
+# maneuver term. Fitted on the 66 unladen CMU Matrice 100 route flights with each
+# flight's measured leg count (1.95 m/s^2 and 0.47 s per leg; eval/REALITY.md),
+# then rounded so the charge is larger than the fit at any speed under 41 m/s.
+# One aircraft's figures, applied to every airframe: a heavier one probably
+# accelerates more slowly, so this may still undercount it.
+DEFAULT_HORIZONTAL_ACCEL_MPS2: float = 2.0
+DEFAULT_STOP_SETTLE_S: float = 1.0
+
 # Bump this whenever a formula in this package changes. It is hand-maintained on
 # purpose: an automatic hash of the source would churn on a comment edit and
 # stop meaning anything. CI fails a change under calculations/ that does not
 # bump it, so forgetting is not a quiet failure mode.
-CALCULATOR_VERSION: str = "1.9.1"
+CALCULATOR_VERSION: str = "1.10.0"
 
 # Reason text per safety flag, used when that flag is False. Keyed by the field
 # name on SafetyFlags so a new flag that is never mapped shows up immediately as
@@ -135,6 +147,7 @@ def _build_energy_breakdown(
     all_up_mass_kg: float,
     vertical_speed_mps: float,
     climb_efficiency: float,
+    maneuver_s: float,
 ) -> EnergyBreakdown:
     """Return the per-phase energy demand for the planned profile."""
     climb_wh: float = calculate_climb_energy(
@@ -167,12 +180,18 @@ def _build_energy_breakdown(
         cruise_power_w=cruise_power_w,
         payload_power_w=payload.power_draw_w,
     )
-    total: float = round(climb_wh + cruise_wh + hover_wh + descent_wh, 2)
+    maneuver_wh: float = calculate_maneuver_energy(
+        maneuver_s=maneuver_s,
+        hover_power_w=hover_power_w,
+        payload_power_w=payload.power_draw_w,
+    )
+    total: float = round(climb_wh + cruise_wh + hover_wh + descent_wh + maneuver_wh, 2)
     return EnergyBreakdown(
         climb_wh=climb_wh,
         cruise_wh=cruise_wh,
         hover_wh=hover_wh,
         descent_wh=descent_wh,
+        maneuver_wh=maneuver_wh,
         total_wh=total,
     )
 
@@ -186,6 +205,8 @@ def assess_mission(
     reserve_percent: float = DEFAULT_RESERVE_PERCENT,
     vertical_speed_mps: float = DEFAULT_VERTICAL_SPEED_MPS,
     climb_efficiency: float = DEFAULT_CLIMB_EFFICIENCY,
+    horizontal_accel_mps2: float = DEFAULT_HORIZONTAL_ACCEL_MPS2,
+    stop_settle_s: float = DEFAULT_STOP_SETTLE_S,
 ) -> Calculations:
     """Return the full deterministic assessment for a planned mission.
 
@@ -197,6 +218,8 @@ def assess_mission(
         reserve_percent: Battery reserve withheld from usable capacity.
         vertical_speed_mps: Assumed climb and descent rate.
         climb_efficiency: Propulsive efficiency for the climb energy term.
+        horizontal_accel_mps2: Acceleration and braking rate for the maneuver term.
+        stop_settle_s: Seconds held at each stop for the maneuver term.
     """
     density_altitude_m: float = calculate_density_altitude(
         params.elevation_m,
@@ -225,6 +248,13 @@ def assess_mission(
         all_up_mass_kg=all_up_mass_kg,
         vertical_speed_mps=vertical_speed_mps,
         climb_efficiency=climb_efficiency,
+        maneuver_s=calculate_maneuver_seconds(
+            distance_m=params.distance_m,
+            legs=params.legs,
+            speed_mps=aircraft.cruise_speed_mps,
+            accel_mps2=horizontal_accel_mps2,
+            settle_s=stop_settle_s,
+        ),
     )
     battery_check = check_battery_viability(
         breakdown.total_wh,

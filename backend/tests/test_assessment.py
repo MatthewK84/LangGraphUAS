@@ -59,6 +59,9 @@ def test_assessment_computes_expected_magnitudes() -> None:
     of 0.9714. All-up mass 6.9 kg against a 6.0 kg reference is a mass ratio of
     1.15, so hover power scales by 1.15^1.5 / sqrt(0.9714) to 1026.03 W.
     Ground speed is 15 - 3 = 12 m/s against the worst-case headwind.
+    The one 1000 m leg reaches 15 m/s airspeed (it needs 15^2 / 2.0 = 112.5 m),
+    so it costs 15 / 2.0 = 7.5 s of acceleration and braking plus 1.0 s held at
+    the stop: 8.5 s at 1026.03 + 28 W is 2.49 Wh.
     """
     result = assess_mission(aircraft=_AIRCRAFT, payload=_PAYLOAD, params=_PARAMS, weather=_CALM)
     assert result.density_altitude_m == 301.05
@@ -70,17 +73,17 @@ def test_assessment_computes_expected_magnitudes() -> None:
     assert result.energy_breakdown.cruise_wh == 20.63
     assert result.energy_breakdown.hover_wh == 17.57
     assert result.energy_breakdown.descent_wh == 11.71
-    assert result.energy_required_wh == 65.38
+    assert result.energy_breakdown.maneuver_wh == 2.49
+    assert result.energy_required_wh == 67.87
     assert result.battery_check.usable_capacity_wh == 470.4
-    assert result.battery_check.margin_wh == 405.02
+    assert result.battery_check.margin_wh == 402.53
 
 
 def test_energy_breakdown_sums_to_total() -> None:
     result = assess_mission(aircraft=_AIRCRAFT, payload=_PAYLOAD, params=_PARAMS, weather=_CALM)
     parts = result.energy_breakdown
-    assert round(parts.climb_wh + parts.cruise_wh + parts.hover_wh + parts.descent_wh, 2) == (
-        parts.total_wh
-    )
+    phases = (parts.climb_wh, parts.cruise_wh, parts.hover_wh, parts.descent_wh, parts.maneuver_wh)
+    assert round(sum(phases), 2) == parts.total_wh
 
 
 def test_payload_mass_increases_energy_demand() -> None:

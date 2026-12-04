@@ -12,6 +12,7 @@ from suas.eval.flight_energy import (
     PhaseTotals,
     TelemetrySample,
     classify,
+    count_legs,
     motor_on_window,
     summarize_flight,
     world_velocity,
@@ -179,3 +180,29 @@ def test_repeated_timestamps_are_skipped_not_divided_by() -> None:
     assert summary is not None
     assert summary.energy_wh == pytest.approx(0.2 * 500.0 / 3600.0)
     assert summary.max_gap_s == pytest.approx(0.2)
+
+
+def _speeds(*values: float) -> list[TelemetrySample]:
+    return [_sample(0.2 * i, 20.0, north=v) for i, v in enumerate(values)]
+
+
+@pytest.mark.parametrize(
+    ("speeds", "legs"),
+    [
+        ((0.0, 0.0, 0.0), 0),  # hover only
+        ((0.0, 2.9, 2.0, 0.0), 0),  # never reaches cruise speed
+        ((0.0, 3.0, 5.0, 0.0), 1),  # exactly cruise speed starts a leg
+        ((0.0, 5.0, 0.0, 5.0, 0.0, 5.0, 0.0), 3),  # three stops
+        ((0.0, 5.0, 2.0, 5.0, 0.0), 1),  # a slow turn above hover speed is no stop
+        ((0.0, 5.0, 1.5, 5.0, 0.0), 2),  # exactly hover speed is a stop
+        ((0.0, 5.0, 5.0), 1),  # still moving when the record ends
+    ],
+)
+def test_count_legs(speeds: tuple[float, ...], legs: int) -> None:
+    assert count_legs(_speeds(*speeds)) == legs
+
+
+def test_a_summary_counts_its_legs() -> None:
+    summary = summarize_flight(_flight())
+    assert summary is not None
+    assert summary.legs == 1

@@ -21,6 +21,7 @@ const PARAMS = {
   elevation_m: 0,
   latitude: 38.87114,
   longitude: -77.05581,
+  legs: 1,
 };
 
 const INPUT = {

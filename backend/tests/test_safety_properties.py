@@ -92,6 +92,14 @@ def _decision(
     return decision
 
 
+def _energy(*, distance_m: float, legs: int) -> float:
+    params = _PARAMS.model_copy(update={"distance_m": distance_m, "legs": legs})
+    payload = Payload(id="P", name="Sensor", weight_kg=0.9, power_draw_w=28.0)
+    return assess_mission(
+        aircraft=_AIRCRAFT, payload=payload, params=params, weather=_weather(3.0, 4.0)
+    ).energy_required_wh
+
+
 def _ordered(low: float, high: float) -> tuple[float, float]:
     return (low, high) if low <= high else (high, low)
 
@@ -128,6 +136,13 @@ def test_smaller_battery_never_turns_no_go_into_go(a: float, b: float, distance:
     small, large = _ordered(a, b)
     if _decision(battery_wh=large, distance_m=distance) is Decision.NO_GO:
         assert _decision(battery_wh=small, distance_m=distance) is Decision.NO_GO
+
+
+@given(_distance_m, st.integers(1, 100), st.integers(1, 100))
+def test_more_legs_never_lower_the_energy_required(distance: float, a: int, b: int) -> None:
+    # The battery check reads only total energy, so a GO cannot appear from here.
+    few, many = (a, b) if a <= b else (b, a)
+    assert _energy(distance_m=distance, legs=many) >= _energy(distance_m=distance, legs=few)
 
 
 @given(st.sampled_from(_FLAG_NAMES))
