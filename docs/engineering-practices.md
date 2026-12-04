@@ -103,6 +103,19 @@ equivalent mutants cannot be told apart from real gaps without a reader.
 To run it locally, from `backend/`, after producing `coverage/lcov.info` as above:
 `mutator --use-existing-coverage --test-command "python -m pytest -q -x -p no:cacheprovider" <files>`.
 
+### Reality check (report-only)
+
+The "Reality check (report-only)" step of the `backend` job, on Python 3.12
+only, runs `eval/reality_check.py` and writes its summary to the job summary. It
+scores the calculator's energy figure against battery energy measured on 128
+held-out flights of a public Matrice 100 record (`eval/REALITY.md`). No finding
+fails it, including an under-prediction larger than the reserve. A derived table
+that is missing, differs from its SHA-256 pin in `eval/datasets/manifest.json`,
+or has a row that does not parse does fail it, so an empty run cannot pass as a
+clean one. It is not a gate yet: the committed baseline,
+`eval/baselines/reality.json`, is what a later regression gate will compare
+against.
+
 ### Dependency audit (report-only)
 
 Dependency auditing is deliberately not a merge gate: `pip-audit --strict`

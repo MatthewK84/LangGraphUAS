@@ -53,6 +53,14 @@ jobs:
       - name: Pytest with coverage
         run: pytest -q --cov=suas --cov-report=term-missing --cov-fail-under=80
 
+      # Calculator energy vs measured flights (eval/REALITY.md). No finding fails
+      # it; a missing or tampered table does. No pipe, so a failure is not masked.
+      - name: Reality check (report-only)
+        if: matrix.python-version == '3.12'
+        run: |
+          python ../eval/reality_check.py > "$RUNNER_TEMP/reality.md"
+          cat "$RUNNER_TEMP/reality.md" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify migrations apply and match models
         env:
           SUAS_DATABASE_URL: sqlite+aiosqlite:///./ci_check.db

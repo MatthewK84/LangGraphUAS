@@ -1,0 +1,70 @@
+{
+  "_comment": "Public measured-flight datasets used by the offline reality-check track (eval/REALITY.md). A dataset enters only with its license read from the publisher's own record, every fetched file pinned by size, MD5 and SHA-256, and every committed derivative pinned by SHA-256. Nothing here reaches aircraft.json, payloads.json or the RAG corpus.",
+  "datasets": [
+    {
+      "id": "cmu_m100_delivery",
+      "title": "Data Collected with Package Delivery Quadcopter Drone",
+      "publisher": "Carnegie Mellon University (KiltHub)",
+      "doi": "10.1184/R1/12683453.v1",
+      "landing_url": "https://kilthub.cmu.edu/articles/dataset/Data_Collected_with_Package_Delivery_Quadcopter_Drone/12683453",
+      "record_api_url": "https://api.figshare.com/v2/articles/12683453",
+      "paper": {
+        "title": "In-flight positional and energy use data set of a DJI Matrice 100 quadcopter for small package delivery",
+        "journal": "Scientific Data 8, 155 (2021)",
+        "doi": "10.1038/s41597-021-00930-x",
+        "arxiv": "2103.13313"
+      },
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "license_checked_at": "2026-12-04",
+      "license_checked_from": "license field of record_api_url",
+      "citation": "Rodrigues, Thiago A.; Patrikar, Jay; Choudhry, Arnav; Feldgoise, Jacob; Arcot, Vaibhav; Gahlaut, Aradhana; et al. (2020). Data Collected with Package Delivery Quadcopter Drone. Carnegie Mellon University. Dataset. https://doi.org/10.1184/R1/12683453.v1",
+      "airframe": {
+        "model": "DJI Matrice 100",
+        "takeoff_mass_kg_unladen": 3.68,
+        "takeoff_mass_source": "Paper, Methods: airframe 1831 g, battery 600 g, anemometer and pole 136 g, onboard computer and wiring 1113 g, totaling 3680 g.",
+        "payloads_g": [0, 250, 500, 750]
+      },
+      "files": [
+        {
+          "name": "parameters.csv",
+          "url": "https://ndownloader.figshare.com/files/26385034",
+          "bytes": 7867,
+          "md5": "7daa897a1af7847b592ccb7a459477ee",
+          "sha256": "568dffaed11a4d335ef4f8a932b342c836907af2f4aa54da9b4a0e2ffef2108a"
+        },
+        {
+          "name": "flights.zip",
+          "url": "https://ndownloader.figshare.com/files/26385070",
+          "bytes": 41274360,
+          "md5": "cd1d267fd9b025219f9633b95158eea2",
+          "sha256": "98f65a1ab54a8b618c169fdf49311a53ff1fefed86fdc3f440d6a0166ce49fb1"
+        },
+        {
+          "name": "README.txt",
+          "url": "https://ndownloader.figshare.com/files/26405786",
+          "bytes": 25101,
+          "md5": "af6afbb550286df945c9ecaf4c5f72a4",
+          "sha256": "8601dd211d6c297c5411992dc34923bdb98b72cdc287517ed18e479f0e9540fd"
+        }
+      ],
+      "not_fetched": [
+        {
+          "name": "flights.csv",
+          "reason": "parameters.csv joined to every file in flights.zip; the same rows, 107 MB."
+        },
+        {
+          "name": "raw_files.zip",
+          "reason": "ROS bags the per-flight CSVs were synchronized from; no channel this track reads is missing from the CSVs."
+        }
+      ],
+      "derived": [
+        {
+          "path": "eval/datasets/derived/m100_flights.csv",
+          "produced_by": "eval/datasets/derive_m100.py",
+          "sha256": "f6c9be5cc21cc95ad08d132c12a4a3f2165ec8be7bdf48053d62f70542fc89c7"
+        }
+      ]
+    }
+  ]
+}

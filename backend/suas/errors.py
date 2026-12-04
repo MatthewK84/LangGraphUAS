@@ -31,3 +31,7 @@ class SeedDataError(SuasError):
 
 class FlightLogError(SuasError):
     """Raised when an uploaded flight log cannot be parsed or is unusable."""
+
+
+class EvalDataError(SuasError):
+    """Raised when an offline eval dataset is missing, malformed, or fails its pinned hash."""

@@ -9,6 +9,7 @@ the format.
 ## Week of 2026-11-30
 
 - LangSmith experiments: `eval/langsmith_experiment.py` runs any eval provider and track through `langsmith.evaluate`, with row and experiment scores from `mission_scoring` and metadata naming the calculator version, provider, track and commit; the dataset is named for its pack (`suas-advisory-eval-1.9.1-<digest>`), a repeat sync writes nothing, and export accepts the names `evaluate` gives (#259).
+- Reality check: `eval/reality_check.py` scores the calculator's energy figure against battery energy measured on 209 CMU DJI Matrice 100 flights (CC BY 4.0), from a reduced per-flight table pinned by SHA-256 in `eval/datasets/manifest.json`, calibrated on unladen flights and scored on the laden ones through `assess_mission`; with calm wind input it under-predicts 127 of 128 held-out flights by 13.1% on average, and 21 of them need more than the 20% reserve, all at 10 to 12 m/s, because the profile has no term for waypoint maneuvering time (1.23x) while power runs 0.93x; it runs report-only in CI and fails only on a missing or tampered table, and the calculator is unchanged (#260).
 
 ## Week of 2026-11-23
 

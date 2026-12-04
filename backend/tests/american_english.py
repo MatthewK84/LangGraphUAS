@@ -199,6 +199,8 @@ SKIP_DIRS: Final[frozenset[str]] = frozenset(
         ".ruff_cache",
         ".pytest_cache",
         ".next",
+        # Downloaded third-party datasets (eval/datasets/fetch.py), git-ignored.
+        ".cache",
     }
 )
 SKIP_SUFFIXES: Final[frozenset[str]] = frozenset(
