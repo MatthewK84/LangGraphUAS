@@ -149,6 +149,7 @@ function energyRows(calc: Calculations): readonly FigureRow[] {
     wh("Cruise", parts.cruise_wh, "energy_breakdown.cruise_wh"),
     wh("Hover", parts.hover_wh, "energy_breakdown.hover_wh"),
     wh("Descent", parts.descent_wh, "energy_breakdown.descent_wh"),
+    wh("Maneuvering", parts.maneuver_wh, "energy_breakdown.maneuver_wh"),
     wh("Energy required", calc.energy_required_wh, "energy_required_wh"),
     {
       ...wh(

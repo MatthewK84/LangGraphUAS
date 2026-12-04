@@ -56,6 +56,7 @@ export const PROVENANCE: FigureProvenance = {
   "energy_breakdown.cruise_wh": ESTIMATE,
   "energy_breakdown.hover_wh": ESTIMATE,
   "energy_breakdown.descent_wh": ESTIMATE,
+  "energy_breakdown.maneuver_wh": ESTIMATE,
   "battery_check.usable_capacity_wh": {
     source: "datasheet",
     confidence: "high",
@@ -97,9 +98,10 @@ export const ADVISORY_PLAN: PlanResult = {
     energy_required_wh: 118.43,
     energy_breakdown: {
       climb_wh: 6.12,
-      cruise_wh: 71.86,
+      cruise_wh: 70.41,
       hover_wh: 37.94,
       descent_wh: 2.51,
+      maneuver_wh: 1.45,
       total_wh: 118.43,
     },
     payload_margin_kg: 0.83,

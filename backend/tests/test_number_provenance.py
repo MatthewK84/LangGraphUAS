@@ -215,7 +215,7 @@ def test_every_figure_the_dashboard_labels_is_one_the_backend_reports() -> None:
     ).read_text(encoding="utf-8")
     # Every W and Wh row names its figure by dotted path, a quoted string ending _w or _wh.
     paths = set(re.findall(r'"([a-z_]+(?:\.[a-z_]+)?_wh?)"', panel))
-    assert len(paths) == 8
+    assert len(paths) == 9
     assert paths <= set(WATT_FIGURE_INPUTS)
 
 

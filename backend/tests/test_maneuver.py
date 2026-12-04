@@ -94,7 +94,9 @@ def test_each_leg_pays_its_own_overhead() -> None:
     ("distance_m", "legs", "speed", "accel"),
     [(0.0, 1, 10.0, 2.0), (300.0, 0, 10.0, 2.0), (300.0, 1, 0.0, 2.0), (300.0, 1, 10.0, 0.0)],
 )
-def test_no_movement_costs_nothing(distance_m: float, legs: int, speed: float, accel: float) -> None:
+def test_no_movement_costs_nothing(
+    distance_m: float, legs: int, speed: float, accel: float
+) -> None:
     seconds = calculate_maneuver_seconds(
         distance_m=distance_m, legs=legs, speed_mps=speed, accel_mps2=accel, settle_s=1.0
     )

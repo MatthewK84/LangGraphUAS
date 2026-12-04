@@ -8,6 +8,7 @@ engineering approximations for energy feasibility, not certified performance
 data. See the data-provenance section of the README.
 """
 
+import math
 from typing import Final
 
 _METERS_PER_FOOT: Final[float] = 0.3048
@@ -207,7 +208,7 @@ def _leg_overhead_s(leg_m: float, speed_mps: float, accel_mps2: float) -> float:
     """
     if leg_m >= speed_mps * speed_mps / accel_mps2:
         return speed_mps / accel_mps2
-    return 2.0 * (leg_m / accel_mps2) ** 0.5 - leg_m / speed_mps
+    return 2.0 * math.sqrt(leg_m / accel_mps2) - leg_m / speed_mps
 
 
 def calculate_maneuver_seconds(

@@ -22,7 +22,7 @@ function figureRows(): readonly HTMLElement[] {
 describe("results panel", () => {
   it("renders every W and Wh figure with its basis beside it (#79)", () => {
     const rows = figureRows();
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     for (const row of rows) {
       const basis = row.querySelectorAll("td")[2];
       expect(basis?.textContent).toMatch(
