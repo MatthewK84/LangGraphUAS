@@ -31,7 +31,7 @@ python3 eval/sync_langsmith_dataset.py
 ```
 
 The dataset is named `suas-advisory-eval-<calculator version>-<pack digest>`,
-for example `suas-advisory-eval-1.9.1-` followed by the first 12 hex digits of
+for example `suas-advisory-eval-1.10.0-` followed by the first 12 hex digits of
 the sha256 of `fixtures/missions.jsonl`. A regenerated pack gets a new dataset,
 so old experiments keep pointing at the fixtures they were scored on. Running
 the sync twice changes nothing the second time; an example that drifted is

@@ -23,6 +23,9 @@
         "mission_params.latitude": [
           "number"
         ],
+        "mission_params.legs": [
+          "integer"
+        ],
         "mission_params.longitude": [
           "number"
         ],
@@ -136,6 +139,9 @@
       "calculations.energy_breakdown.hover_wh": [
         "number"
       ],
+      "calculations.energy_breakdown.maneuver_wh": [
+        "number"
+      ],
       "calculations.energy_breakdown.total_wh": [
         "number"
       ],
@@ -177,6 +183,12 @@
       ],
       "is_viable": [
         "boolean"
+      ],
+      "narrative_reason": [
+        "string"
+      ],
+      "narrative_source": [
+        "string"
       ],
       "provenance": [
         "object"
@@ -240,6 +252,18 @@
         "string"
       ],
       "thread_id": [
+        "string"
+      ],
+      "ungrounded_numerics": [
+        "array"
+      ],
+      "ungrounded_numerics[]": [
+        "object"
+      ],
+      "ungrounded_numerics[].unit": [
+        "string"
+      ],
+      "ungrounded_numerics[].value": [
         "string"
       ],
       "warnings": [
@@ -401,6 +425,9 @@
       "calculations.energy_breakdown.hover_wh": [
         "number"
       ],
+      "calculations.energy_breakdown.maneuver_wh": [
+        "number"
+      ],
       "calculations.energy_breakdown.total_wh": [
         "number"
       ],
@@ -442,6 +469,12 @@
       ],
       "is_viable": [
         "boolean"
+      ],
+      "narrative_reason": [
+        "string"
+      ],
+      "narrative_source": [
+        "string"
       ],
       "provenance": [
         "object"
@@ -505,6 +538,18 @@
         "string"
       ],
       "thread_id": [
+        "string"
+      ],
+      "ungrounded_numerics": [
+        "array"
+      ],
+      "ungrounded_numerics[]": [
+        "object"
+      ],
+      "ungrounded_numerics[].unit": [
+        "string"
+      ],
+      "ungrounded_numerics[].value": [
         "string"
       ],
       "warnings": [

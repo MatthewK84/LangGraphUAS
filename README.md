@@ -282,6 +282,7 @@ What the model accounts for:
 - **Wind.** Cruise is flown at `cruise_speed - wind_speed`. Heading is unknown, so the full wind is assumed to be a headwind.
 - **Climb.** Hover power for the climb duration, plus `mgh / efficiency`.
 - **Descent.** Hover power for the descent duration. No credit for recovered energy.
+- **Stops.** Each stop-to-stop leg (`legs` on the mission, default 1) accelerates from rest and brakes back to it. That costs `speed / 2.0 m/s²` seconds beyond `distance / speed`, less for a leg too short to reach cruise speed, plus 1.0 s held at the stop, all at hover power. The two constants are fitted on a public Matrice 100 record (`eval/REALITY.md`).
 - **Gusts.** Checked against the airframe wind limit independently of sustained wind.
 - **Temperature.** Two-sided against the airframe envelope, and battery capacity is derated when cold.
 
