@@ -55,6 +55,12 @@ What follows is measured from `main`, not from the plan.
   open interrupt (#83).
 - **One rate-limit ceiling across workers.** With the shared limiter, as
   Compose runs it, two workers allow the configured limit, not twice it (#84).
+- **The calculator is measured against real flights.** A report-only track
+  scores its energy figure against battery energy from 128 held-out flights of a
+  public CC BY 4.0 Matrice 100 record (`eval/REALITY.md`). With no wind input it
+  under-predicts 127 of 128 by 13.1% on average, 21 of them by more than the 20%
+  reserve, all at 10 to 12 m/s; the gap is flight time the profile model does not
+  charge for, not power.
 
 ### Blocking operational mode
 

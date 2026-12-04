@@ -1,0 +1,940 @@
+{
+  "track": "reality_check",
+  "dataset": "cmu_m100_delivery",
+  "derived_sha256": "f6c9be5cc21cc95ad08d132c12a4a3f2165ec8be7bdf48053d62f70542fc89c7",
+  "calculator_version": "1.9.1",
+  "reserve_percent": 20.0,
+  "planner_defaults": {
+    "vertical_speed_mps": 3.0,
+    "climb_efficiency": 0.6,
+    "temperature": "ISA at each flight's launch elevation"
+  },
+  "site_elevation_m": 269.15,
+  "calibration": {
+    "hover_power_w": 475.1018,
+    "cruise_power_w": 451.4613,
+    "hover_flights": 4,
+    "cruise_flights": 66,
+    "reference": "ISA sea level, unladen takeoff mass 3.68 kg"
+  },
+  "split": {
+    "hover_calibration": [
+      221,
+      222,
+      223,
+      224
+    ],
+    "cruise_calibration": 66,
+    "held_out": 128,
+    "excluded": [
+      {
+        "flight": 211,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 212,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 213,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 214,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 215,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 216,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 217,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 218,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 219,
+        "reason": "ancillary ground test; the aircraft did not take off"
+      },
+      {
+        "flight": 278,
+        "reason": "stepped altitude profile; the planner takes one altitude"
+      },
+      {
+        "flight": 279,
+        "reason": "stepped altitude profile; the planner takes one altitude"
+      }
+    ]
+  },
+  "wind_inputs": {
+    "calm": {
+      "held_out": {
+        "n": 128,
+        "bias_pct": -13.0803,
+        "mean_abs_pct": 13.1385,
+        "p95_abs_pct": 25.1509,
+        "required_reserve_p95_pct": 25.1509,
+        "required_reserve_max_pct": 29.074,
+        "underpredicted": {
+          "count": 127,
+          "rate": 0.9922,
+          "ci95": [
+            0.9571,
+            0.9986
+          ],
+          "n": 128
+        },
+        "reserve_exceeded": {
+          "count": 21,
+          "rate": 0.1641,
+          "ci95": [
+            0.1099,
+            0.2378
+          ],
+          "n": 128
+        }
+      },
+      "in_sample": {
+        "n": 66,
+        "bias_pct": -13.3203,
+        "mean_abs_pct": 13.3587,
+        "p95_abs_pct": 28.5054,
+        "required_reserve_p95_pct": 28.5054,
+        "required_reserve_max_pct": 37.173,
+        "underpredicted": {
+          "count": 65,
+          "rate": 0.9848,
+          "ci95": [
+            0.919,
+            0.9973
+          ],
+          "n": 66
+        },
+        "reserve_exceeded": {
+          "count": 12,
+          "rate": 0.1818,
+          "ci95": [
+            0.1072,
+            0.2915
+          ],
+          "n": 66
+        }
+      },
+      "held_out_by_payload_g": {
+        "250": {
+          "n": 62,
+          "bias_pct": -13.0341,
+          "mean_abs_pct": 13.1543,
+          "p95_abs_pct": 23.5811,
+          "required_reserve_p95_pct": 23.5811,
+          "required_reserve_max_pct": 29.074,
+          "underpredicted": {
+            "count": 61,
+            "rate": 0.9839,
+            "ci95": [
+              0.9141,
+              0.9971
+            ],
+            "n": 62
+          },
+          "reserve_exceeded": {
+            "count": 11,
+            "rate": 0.1774,
+            "ci95": [
+              0.1021,
+              0.2904
+            ],
+            "n": 62
+          }
+        },
+        "500": {
+          "n": 65,
+          "bias_pct": -13.2916,
+          "mean_abs_pct": 13.2916,
+          "p95_abs_pct": 25.1509,
+          "required_reserve_p95_pct": 25.1509,
+          "required_reserve_max_pct": 25.7759,
+          "underpredicted": {
+            "count": 65,
+            "rate": 1.0,
+            "ci95": [
+              0.9442,
+              1.0
+            ],
+            "n": 65
+          },
+          "reserve_exceeded": {
+            "count": 10,
+            "rate": 0.1538,
+            "ci95": [
+              0.0858,
+              0.2606
+            ],
+            "n": 65
+          }
+        },
+        "750": {
+          "n": 1,
+          "bias_pct": -2.2057,
+          "mean_abs_pct": 2.2057,
+          "p95_abs_pct": 2.2057,
+          "required_reserve_p95_pct": 2.2057,
+          "required_reserve_max_pct": 2.2057,
+          "underpredicted": {
+            "count": 1,
+            "rate": 1.0,
+            "ci95": [
+              0.2065,
+              1.0
+            ],
+            "n": 1
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "n": 1
+          }
+        }
+      },
+      "held_out_by_speed_mps": {
+        "4.0": {
+          "n": 27,
+          "bias_pct": -5.3641,
+          "mean_abs_pct": 5.64,
+          "p95_abs_pct": 10.0942,
+          "required_reserve_p95_pct": 10.0942,
+          "required_reserve_max_pct": 12.4811,
+          "underpredicted": {
+            "count": 26,
+            "rate": 0.963,
+            "ci95": [
+              0.8172,
+              0.9934
+            ],
+            "n": 27
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.1246
+            ],
+            "n": 27
+          }
+        },
+        "6.0": {
+          "n": 25,
+          "bias_pct": -9.6694,
+          "mean_abs_pct": 9.6694,
+          "p95_abs_pct": 13.8129,
+          "required_reserve_p95_pct": 13.8129,
+          "required_reserve_max_pct": 15.0323,
+          "underpredicted": {
+            "count": 25,
+            "rate": 1.0,
+            "ci95": [
+              0.8668,
+              1.0
+            ],
+            "n": 25
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.1332
+            ],
+            "n": 25
+          }
+        },
+        "8.0": {
+          "n": 24,
+          "bias_pct": -13.0413,
+          "mean_abs_pct": 13.0413,
+          "p95_abs_pct": 18.98,
+          "required_reserve_p95_pct": 18.98,
+          "required_reserve_max_pct": 19.5707,
+          "underpredicted": {
+            "count": 24,
+            "rate": 1.0,
+            "ci95": [
+              0.862,
+              1.0
+            ],
+            "n": 24
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.138
+            ],
+            "n": 24
+          }
+        },
+        "10.0": {
+          "n": 27,
+          "bias_pct": -16.5262,
+          "mean_abs_pct": 16.5262,
+          "p95_abs_pct": 22.8941,
+          "required_reserve_p95_pct": 22.8941,
+          "required_reserve_max_pct": 22.9656,
+          "underpredicted": {
+            "count": 27,
+            "rate": 1.0,
+            "ci95": [
+              0.8754,
+              1.0
+            ],
+            "n": 27
+          },
+          "reserve_exceeded": {
+            "count": 8,
+            "rate": 0.2963,
+            "ci95": [
+              0.1585,
+              0.4848
+            ],
+            "n": 27
+          }
+        },
+        "12.0": {
+          "n": 25,
+          "bias_pct": -21.1404,
+          "mean_abs_pct": 21.1404,
+          "p95_abs_pct": 28.2128,
+          "required_reserve_p95_pct": 28.2128,
+          "required_reserve_max_pct": 29.074,
+          "underpredicted": {
+            "count": 25,
+            "rate": 1.0,
+            "ci95": [
+              0.8668,
+              1.0
+            ],
+            "n": 25
+          },
+          "reserve_exceeded": {
+            "count": 13,
+            "rate": 0.52,
+            "ci95": [
+              0.335,
+              0.6997
+            ],
+            "n": 25
+          }
+        }
+      },
+      "held_out_by_altitude_m": {
+        "25": {
+          "n": 35,
+          "bias_pct": -16.4916,
+          "mean_abs_pct": 16.4916,
+          "p95_abs_pct": 28.2128,
+          "required_reserve_p95_pct": 28.2128,
+          "required_reserve_max_pct": 29.074,
+          "underpredicted": {
+            "count": 35,
+            "rate": 1.0,
+            "ci95": [
+              0.9011,
+              1.0
+            ],
+            "n": 35
+          },
+          "reserve_exceeded": {
+            "count": 11,
+            "rate": 0.3143,
+            "ci95": [
+              0.1855,
+              0.4798
+            ],
+            "n": 35
+          }
+        },
+        "50": {
+          "n": 32,
+          "bias_pct": -14.265,
+          "mean_abs_pct": 14.265,
+          "p95_abs_pct": 22.9898,
+          "required_reserve_p95_pct": 22.9898,
+          "required_reserve_max_pct": 23.5811,
+          "underpredicted": {
+            "count": 32,
+            "rate": 1.0,
+            "ci95": [
+              0.8928,
+              1.0
+            ],
+            "n": 32
+          },
+          "reserve_exceeded": {
+            "count": 8,
+            "rate": 0.25,
+            "ci95": [
+              0.1325,
+              0.4211
+            ],
+            "n": 32
+          }
+        },
+        "75": {
+          "n": 31,
+          "bias_pct": -11.6256,
+          "mean_abs_pct": 11.6256,
+          "p95_abs_pct": 20.7269,
+          "required_reserve_p95_pct": 20.7269,
+          "required_reserve_max_pct": 25.1509,
+          "underpredicted": {
+            "count": 31,
+            "rate": 1.0,
+            "ci95": [
+              0.8897,
+              1.0
+            ],
+            "n": 31
+          },
+          "reserve_exceeded": {
+            "count": 2,
+            "rate": 0.0645,
+            "ci95": [
+              0.0179,
+              0.2072
+            ],
+            "n": 31
+          }
+        },
+        "100": {
+          "n": 30,
+          "bias_pct": -9.3399,
+          "mean_abs_pct": 9.5882,
+          "p95_abs_pct": 18.106,
+          "required_reserve_p95_pct": 18.106,
+          "required_reserve_max_pct": 18.5297,
+          "underpredicted": {
+            "count": 29,
+            "rate": 0.9667,
+            "ci95": [
+              0.8333,
+              0.9941
+            ],
+            "n": 30
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.1135
+            ],
+            "n": 30
+          }
+        }
+      },
+      "held_out_time_and_power": {
+        "median_time_ratio": 1.2265,
+        "median_power_ratio": 0.9317
+      },
+      "refused": [],
+      "unscorable": [],
+      "worst_held_out": [
+        {
+          "flight": 14,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 14.1979,
+          "predicted_wh": 10.07,
+          "required_reserve_pct": 29.074
+        },
+        {
+          "flight": 111,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 14.0833,
+          "predicted_wh": 10.11,
+          "required_reserve_pct": 28.2128
+        },
+        {
+          "flight": 187,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 13.8465,
+          "predicted_wh": 10.19,
+          "required_reserve_pct": 26.4074
+        },
+        {
+          "flight": 98,
+          "payload_g": 500,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 14.8604,
+          "predicted_wh": 11.03,
+          "required_reserve_pct": 25.7759
+        },
+        {
+          "flight": 183,
+          "payload_g": 500,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 15.1342,
+          "predicted_wh": 11.26,
+          "required_reserve_pct": 25.599
+        }
+      ]
+    },
+    "surface": {
+      "held_out": {
+        "n": 125,
+        "bias_pct": 13.2309,
+        "mean_abs_pct": 28.0971,
+        "p95_abs_pct": 32.9231,
+        "required_reserve_p95_pct": 20.9153,
+        "required_reserve_max_pct": 23.5264,
+        "underpredicted": {
+          "count": 79,
+          "rate": 0.632,
+          "ci95": [
+            0.5447,
+            0.7114
+          ],
+          "n": 125
+        },
+        "reserve_exceeded": {
+          "count": 9,
+          "rate": 0.072,
+          "ci95": [
+            0.0383,
+            0.1312
+          ],
+          "n": 125
+        }
+      },
+      "in_sample": {
+        "n": 64,
+        "bias_pct": -2.3343,
+        "mean_abs_pct": 13.2254,
+        "p95_abs_pct": 41.2017,
+        "required_reserve_p95_pct": 24.3106,
+        "required_reserve_max_pct": 27.2466,
+        "underpredicted": {
+          "count": 43,
+          "rate": 0.6719,
+          "ci95": [
+            0.55,
+            0.7743
+          ],
+          "n": 64
+        },
+        "reserve_exceeded": {
+          "count": 5,
+          "rate": 0.0781,
+          "ci95": [
+            0.0338,
+            0.1702
+          ],
+          "n": 64
+        }
+      },
+      "held_out_by_payload_g": {
+        "250": {
+          "n": 59,
+          "bias_pct": 22.1764,
+          "mean_abs_pct": 36.7118,
+          "p95_abs_pct": 32.9231,
+          "required_reserve_p95_pct": 22.1716,
+          "required_reserve_max_pct": 23.5264,
+          "underpredicted": {
+            "count": 38,
+            "rate": 0.6441,
+            "ci95": [
+              0.5166,
+              0.754
+            ],
+            "n": 59
+          },
+          "reserve_exceeded": {
+            "count": 5,
+            "rate": 0.0847,
+            "ci95": [
+              0.0367,
+              0.1835
+            ],
+            "n": 59
+          }
+        },
+        "500": {
+          "n": 65,
+          "bias_pct": 5.0845,
+          "mean_abs_pct": 20.4796,
+          "p95_abs_pct": 34.8607,
+          "required_reserve_p95_pct": 20.8668,
+          "required_reserve_max_pct": 22.9496,
+          "underpredicted": {
+            "count": 41,
+            "rate": 0.6308,
+            "ci95": [
+              0.5092,
+              0.7377
+            ],
+            "n": 65
+          },
+          "reserve_exceeded": {
+            "count": 4,
+            "rate": 0.0615,
+            "ci95": [
+              0.0242,
+              0.1478
+            ],
+            "n": 65
+          }
+        },
+        "750": {
+          "n": 1,
+          "bias_pct": 14.9634,
+          "mean_abs_pct": 14.9634,
+          "p95_abs_pct": 14.9634,
+          "required_reserve_p95_pct": 0.0,
+          "required_reserve_max_pct": 0.0,
+          "underpredicted": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "n": 1
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.7935
+            ],
+            "n": 1
+          }
+        }
+      },
+      "held_out_by_speed_mps": {
+        "4.0": {
+          "n": 27,
+          "bias_pct": 91.8702,
+          "mean_abs_pct": 91.9589,
+          "p95_abs_pct": 312.546,
+          "required_reserve_p95_pct": 0.0,
+          "required_reserve_max_pct": 1.1974,
+          "underpredicted": {
+            "count": 1,
+            "rate": 0.037,
+            "ci95": [
+              0.0066,
+              0.1828
+            ],
+            "n": 27
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.1246
+            ],
+            "n": 27
+          }
+        },
+        "6.0": {
+          "n": 25,
+          "bias_pct": 0.6291,
+          "mean_abs_pct": 4.6821,
+          "p95_abs_pct": 10.2881,
+          "required_reserve_p95_pct": 9.3807,
+          "required_reserve_max_pct": 9.739,
+          "underpredicted": {
+            "count": 10,
+            "rate": 0.4,
+            "ci95": [
+              0.234,
+              0.5926
+            ],
+            "n": 25
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.1332
+            ],
+            "n": 25
+          }
+        },
+        "8.0": {
+          "n": 24,
+          "bias_pct": -5.4658,
+          "mean_abs_pct": 8.1259,
+          "p95_abs_pct": 12.9845,
+          "required_reserve_p95_pct": 12.7999,
+          "required_reserve_max_pct": 13.6613,
+          "underpredicted": {
+            "count": 20,
+            "rate": 0.8333,
+            "ci95": [
+              0.6415,
+              0.9332
+            ],
+            "n": 24
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.138
+            ],
+            "n": 24
+          }
+        },
+        "10.0": {
+          "n": 26,
+          "bias_pct": -11.214,
+          "mean_abs_pct": 11.4442,
+          "p95_abs_pct": 17.5723,
+          "required_reserve_p95_pct": 17.5723,
+          "required_reserve_max_pct": 19.044,
+          "underpredicted": {
+            "count": 25,
+            "rate": 0.9615,
+            "ci95": [
+              0.8111,
+              0.9932
+            ],
+            "n": 26
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.1287
+            ],
+            "n": 26
+          }
+        },
+        "12.0": {
+          "n": 23,
+          "bias_pct": -18.2443,
+          "mean_abs_pct": 18.2443,
+          "p95_abs_pct": 23.3019,
+          "required_reserve_p95_pct": 23.3019,
+          "required_reserve_max_pct": 23.5264,
+          "underpredicted": {
+            "count": 23,
+            "rate": 1.0,
+            "ci95": [
+              0.8569,
+              1.0
+            ],
+            "n": 23
+          },
+          "reserve_exceeded": {
+            "count": 9,
+            "rate": 0.3913,
+            "ci95": [
+              0.2216,
+              0.5921
+            ],
+            "n": 23
+          }
+        }
+      },
+      "held_out_by_altitude_m": {
+        "25": {
+          "n": 35,
+          "bias_pct": 2.4165,
+          "mean_abs_pct": 21.5439,
+          "p95_abs_pct": 32.9231,
+          "required_reserve_p95_pct": 23.3019,
+          "required_reserve_max_pct": 23.5264,
+          "underpredicted": {
+            "count": 24,
+            "rate": 0.6857,
+            "ci95": [
+              0.5202,
+              0.8145
+            ],
+            "n": 35
+          },
+          "reserve_exceeded": {
+            "count": 6,
+            "rate": 0.1714,
+            "ci95": [
+              0.081,
+              0.3268
+            ],
+            "n": 35
+          }
+        },
+        "50": {
+          "n": 31,
+          "bias_pct": 0.0502,
+          "mean_abs_pct": 16.2531,
+          "p95_abs_pct": 24.3935,
+          "required_reserve_p95_pct": 20.4162,
+          "required_reserve_max_pct": 21.5658,
+          "underpredicted": {
+            "count": 20,
+            "rate": 0.6452,
+            "ci95": [
+              0.4695,
+              0.7888
+            ],
+            "n": 31
+          },
+          "reserve_exceeded": {
+            "count": 2,
+            "rate": 0.0645,
+            "ci95": [
+              0.0179,
+              0.2072
+            ],
+            "n": 31
+          }
+        },
+        "75": {
+          "n": 30,
+          "bias_pct": 46.2677,
+          "mean_abs_pct": 59.4409,
+          "p95_abs_pct": 26.6633,
+          "required_reserve_p95_pct": 16.94,
+          "required_reserve_max_pct": 20.8668,
+          "underpredicted": {
+            "count": 18,
+            "rate": 0.6,
+            "ci95": [
+              0.4232,
+              0.7541
+            ],
+            "n": 30
+          },
+          "reserve_exceeded": {
+            "count": 1,
+            "rate": 0.0333,
+            "ci95": [
+              0.0059,
+              0.1667
+            ],
+            "n": 30
+          }
+        },
+        "100": {
+          "n": 29,
+          "bias_pct": 6.1965,
+          "mean_abs_pct": 16.2423,
+          "p95_abs_pct": 88.021,
+          "required_reserve_p95_pct": 16.7971,
+          "required_reserve_max_pct": 17.9243,
+          "underpredicted": {
+            "count": 17,
+            "rate": 0.5862,
+            "ci95": [
+              0.4074,
+              0.7449
+            ],
+            "n": 29
+          },
+          "reserve_exceeded": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.117
+            ],
+            "n": 29
+          }
+        }
+      },
+      "held_out_time_and_power": {
+        "median_time_ratio": 1.1387,
+        "median_power_ratio": 0.94
+      },
+      "refused": [],
+      "unscorable": [
+        59,
+        60,
+        68
+      ],
+      "worst_held_out": [
+        {
+          "flight": 111,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 14.0833,
+          "predicted_wh": 10.77,
+          "required_reserve_pct": 23.5264
+        },
+        {
+          "flight": 187,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 13.8465,
+          "predicted_wh": 10.62,
+          "required_reserve_pct": 23.3019
+        },
+        {
+          "flight": 98,
+          "payload_g": 500,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 14.8604,
+          "predicted_wh": 11.45,
+          "required_reserve_pct": 22.9496
+        },
+        {
+          "flight": 14,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 14.1979,
+          "predicted_wh": 11.05,
+          "required_reserve_pct": 22.1716
+        },
+        {
+          "flight": 196,
+          "payload_g": 250,
+          "commanded_speed_mps": 12.0,
+          "measured_wh": 16.8549,
+          "predicted_wh": 13.22,
+          "required_reserve_pct": 21.5658
+        }
+      ]
+    }
+  },
+  "mass_exponent": {
+    "model": 1.5,
+    "cruise_pooled": 1.3872,
+    "cruise_by_speed_mps": {
+      "4.0": 1.5146,
+      "6.0": 1.5149,
+      "8.0": 1.3938,
+      "10.0": 1.34,
+      "12.0": 1.1544
+    },
+    "hover_pooled": 1.3796,
+    "cruise_points": 194,
+    "hover_points": 194,
+    "mass_range_kg": [
+      3.68,
+      4.43
+    ]
+  }
+}
