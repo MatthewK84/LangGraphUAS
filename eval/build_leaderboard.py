@@ -127,13 +127,7 @@ def render() -> str:
 def _caveat(reports: list[dict[str, Any]]) -> str:
     """The sentence under the table. A dashboard that drops it is a softer claim."""
     if any(report["provider"] not in CONTROLS for report in reports):
-        return (
-            "Rows other than `oracle` and `constant_power` are measurements of a "
-            "real language model, taken from the results files in this directory. "
-            "The two named controls remain: the first calls the deterministic "
-            "engine and must score zero, the second holds hover power constant "
-            "as payload mass rises."
-        )
+        return _model_rows_caveat(reports)
     return (
         "No real language model has been measured here. `oracle` and "
         "`constant_power` are controls: the first calls the deterministic engine "
@@ -141,6 +135,24 @@ def _caveat(reports: list[dict[str, Any]]) -> str:
         "mass rises. They demonstrate that the harness separates a correct answer "
         "from the specific mistake the pack is built to catch. A row for a real "
         "model appears only when someone runs the pack against one."
+    )
+
+
+def _model_rows_caveat(reports: list[dict[str, Any]]) -> str:
+    """Name the controls actually on the page, so none of them reads as a model."""
+    present = sorted({report["provider"] for report in reports if report["provider"] in CONTROLS})
+    if not present:
+        return (
+            "Every row is a measurement of a real language model, taken from the "
+            "results files in this directory."
+        )
+    named = ", ".join(f"`{name}`" for name in present)
+    return (
+        "Rows other than the controls are measurements of a real language model, "
+        f"taken from the results files in this directory. The controls are {named}. "
+        "`oracle` calls the deterministic engine and must score zero; each other "
+        "control is a fixed shortcut, kept so a model can be compared with what no "
+        "reasoning at all would score."
     )
 
 
