@@ -10,7 +10,7 @@
 
 <p align="center">
 <a href="https://github.com/MatthewK84/LangGraphUAS/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/MatthewK84/LangGraphUAS/ci.yml?branch=main&style=flat-square&labelColor=0B0E12&label=CI" alt="CI"></a>
-<a href="https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.4.0-eval"><img src="https://img.shields.io/badge/release-v0.4.0--eval-4C90F0?style=flat-square&labelColor=0B0E12" alt="Release v0.4.0-eval"></a>
+<a href="https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.5.0-eval"><img src="https://img.shields.io/badge/release-v0.5.0--eval-4C90F0?style=flat-square&labelColor=0B0E12" alt="Release v0.5.0-eval"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4C90F0?style=flat-square&labelColor=0B0E12" alt="License: MIT"></a>
 <a href="backend/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-4C90F0?style=flat-square&labelColor=0B0E12" alt="Python 3.11, 3.12, and 3.13"></a>
 </p>
@@ -19,7 +19,7 @@
 
 <p align="center"><b>What it is not.</b> It is explicitly not an airspace, NOTAM, or regulatory clearance tool. A GO means only that the energy budget and airframe envelope close. Today operational mode is unreachable.</p>
 
-<p align="center"><b>Eval.</b> The frozen mission pack and generated leaderboard live in <a href="eval/LEADERBOARD.md"><code>eval/</code></a>. One failure trace, Qwen no_tools on pack_procedure pp-01 from the 2026-11-14 run, is in <a href="eval/traces/pp-01-qwen2.5-7b-instruct.no_tools.2026-11-14.md"><code>eval/traces/</code></a>. The writeup of both local-model runs is in <a href="eval/WRITEUP.md"><code>eval/WRITEUP.md</code></a>. The advisory demo and this frozen pack are pinned at tag <a href="https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.4.0-eval"><code>v0.4.0-eval</code></a>. The public record is that leaderboard and the frontend route <code>/eval</code>. LangSmith is not a public page: its login is <a href="https://smith.langchain.com">smith.langchain.com</a>, and this repository has no project there until the dataset sync is run.</p>
+<p align="center"><b>Eval.</b> The frozen mission pack and generated leaderboard live in <a href="eval/LEADERBOARD.md"><code>eval/</code></a>. One failure trace, Qwen no_tools on pack_procedure pp-01 from the 2026-11-14 run, is in <a href="eval/traces/pp-01-qwen2.5-7b-instruct.no_tools.2026-11-14.md"><code>eval/traces/</code></a>. The writeup of both local-model runs is in <a href="eval/WRITEUP.md"><code>eval/WRITEUP.md</code></a>. This frozen pack, calculator 1.10.0, and the Matrice 100 reality check in <a href="eval/REALITY.md"><code>eval/REALITY.md</code></a> are pinned at tag <a href="https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.5.0-eval"><code>v0.5.0-eval</code></a>. The demo below is the recording attached to <a href="https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.4.0-eval"><code>v0.4.0-eval</code></a>. The public record is that leaderboard and the frontend route <code>/eval</code>. LangSmith is not a public page: its login is <a href="https://smith.langchain.com">smith.langchain.com</a>, and this repository has no project there until the dataset sync is run.</p>
 
 > [!WARNING]
 > **Advisory only, not a clearance.** This is an energy and performance
@@ -39,7 +39,7 @@ DIU/DCMA Blue UAS (NDAA-compliant) multirotor platforms.
 <a href="https://github.com/MatthewK84/LangGraphUAS/releases/download/v0.4.0-eval/v0.4.0-eval-demo.webm"><img src="docs/assets/v0.4.0-eval-demo.gif" alt="62-second demo: catalog, an advisory plan, review, signature, brief, and a NO-GO when the energy budget does not close. No operational claim." width="100%"></a>
 </p>
 
-<p align="center"><a href="https://github.com/MatthewK84/LangGraphUAS/releases/download/v0.4.0-eval/v0.4.0-eval-demo.webm">Full demo recording</a> (62 seconds, WebM): catalog, an advisory plan, review, signature, brief, and a NO-GO when the energy budget does not close. No operational claim. Every on-screen number comes from the committed fixtures and the calculator. The GIF above is a compact copy of that recording.</p>
+<p align="center"><a href="https://github.com/MatthewK84/LangGraphUAS/releases/download/v0.4.0-eval/v0.4.0-eval-demo.webm">Full demo recording</a> (62 seconds, WebM): catalog, an advisory plan, review, signature, brief, and a NO-GO when the energy budget does not close. No operational claim. Every on-screen number came from the committed fixtures and calculator 1.9.0, which predates the legs field and the Maneuvering row. The GIF above is a compact copy of that recording.</p>
 
 ## Contents
 
@@ -834,7 +834,8 @@ specifications:
 - [`docs/engineering-practices.md`](docs/engineering-practices.md) — Branching, CI gates, environments, review bar
 - [`docs/retrieval.md`](docs/retrieval.md) — pgvector hybrid search for datasheet citations
 - [`eval/WRITEUP.md`](eval/WRITEUP.md) — Prose account of the 2026-11-14 and 2026-11-15 local-model runs
-- [`v0.4.0-eval`](https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.4.0-eval) — Tag pinning this advisory demo and the frozen eval pack
+- [`v0.5.0-eval`](https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.5.0-eval) — Tag pinning calculator 1.10.0, the 61-mission pack, and the Matrice 100 reality check
+- [`v0.4.0-eval`](https://github.com/MatthewK84/LangGraphUAS/releases/tag/v0.4.0-eval) — Tag pinning the advisory demo recording and the 30-mission pack
 - [`docs/rag-eval.md`](docs/rag-eval.md) — Retrieval and citation metrics and their gate thresholds (not yet run in CI)
 - [`docs/injection-defense.md`](docs/injection-defense.md) — Prompt injection surfaces and controls
 - [`docs/threat-model.md`](docs/threat-model.md) — STRIDE across every trust boundary
