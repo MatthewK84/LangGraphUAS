@@ -197,7 +197,7 @@ then Practice. The parts that matter most here:
 ### Branching and release
 
 - Trunk-based. `main` is always deployable. Short-lived `feat/` branches.
-- Phase tags: `v0.2.0-honest-core`, `v0.3.0-closed-loop`, `v0.4.0-eval`.
+- Phase tags: `v0.2.0-honest-core`, `v0.3.0-closed-loop`, `v0.4.0-eval`, `v0.5.0-eval`.
 - Conventional commits.
 - Every PR appends its line to the current week's section of `CHANGELOG.md`,
   starting the section (headed by that week's Monday) if the week has none.
