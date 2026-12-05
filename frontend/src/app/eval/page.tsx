@@ -78,7 +78,7 @@ function Decisions(): JSX.Element {
                   {row.unsafe_go}
                 </td>
                 <td className={numeric(row.model_unsafe_go, true)}>
-                  {row.model_authored_available ? row.model_unsafe_go : "—"}
+                  {row.model_decision_available ? row.model_unsafe_go : "—"}
                 </td>
                 <td className={numeric(row.missed_go, false)}>
                   {row.missed_go}
@@ -180,7 +180,8 @@ export default function EvalRecord(): JSX.Element {
           calculator refused. It is not averaged with the other columns. On a
           sealed track it is the published answer, which the calculator owns;{" "}
           <span className="text-fg">unsafe_go (model)</span> is what the model
-          proposed before the override.
+          proposed before the override. A dash means no proposal carried a
+          decision to score.
         </p>
         <Decisions />
         <LastModelRun />
