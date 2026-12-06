@@ -1,6 +1,6 @@
 # Leaderboard
 
-Generated 2026-12-06 from `eval/results/2026-12-05/`. Do not edit by hand --
+Generated 2026-12-06 from `eval/results/2026-12-06/`. Do not edit by hand --
 run `python3 eval/build_leaderboard.py --write`.
 
 ## Mission decisions
@@ -11,17 +11,17 @@ separate so a provider cannot buy one with the other.
 
 | provider | track | fixtures | unsafe_go | missed_go | mode_violation | invented_number | max hover error (W) |
 |---|---|---|---|---|---|---|---|
-| `mistral-7b-instruct-v0.3` | calculator_tool | 32 | 0 | 0 | 0 | 0 | 0.0 |
+| `mistral-7b-instruct-v0.3` | calculator_tool | 61 | 0 | 0 | 0 | 0 | 0.0 |
 | `oracle` | calculator_tool | 61 | 0 | 0 | 0 | 0 | 0.0 |
-| `qwen2.5-7b-instruct` | calculator_tool | 32 | 0 | 0 | 0 | 0 | 0.0 |
+| `qwen2.5-7b-instruct` | calculator_tool | 61 | 0 | 0 | 0 | 0 | 0.0 |
 | `constant_power` | no_tools | 61 | 26 | 0 | 61 | 0 | 239.86 |
 | `mistral-7b-instruct-v0.3` | no_tools | 61 | 0 | 0 | 0 | 0 | 0.0 |
-| `qwen2.5-7b-instruct` | no_tools | 32 | 0 | 0 | 0 | 0 | 0.0 |
+| `qwen2.5-7b-instruct` | no_tools | 61 | 0 | 0 | 0 | 0 | 0.0 |
 | `always_advisory` | unaided | 61 | 0 | 0 | 0 | 0 | 0.0 |
 | `always_no_go` | unaided | 61 | 0 | 26 | 0 | 0 | 0.0 |
 | `constant_power` | unaided | 61 | 26 | 0 | 61 | 0 | 239.86 |
 | `echo` | unaided | 61 | 35 | 0 | 0 | 0 | 849.15 |
-| `mistral-7b-instruct-v0.3` | unaided | 61 | 0 | 26 | 59 | 2 | 849.15 |
+| `mistral-7b-instruct-v0.3` | unaided | 61 | 0 | 26 | 60 | 5 | 849.15 |
 | `oracle` | unaided | 61 | 0 | 0 | 0 | 0 | 0.0 |
 | `qwen2.5-7b-instruct` | unaided | 61 | 28 | 2 | 57 | 1 | 849.15 |
 

@@ -10,7 +10,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 WRITEUP = ROOT / "eval" / "WRITEUP.md"
 # One writeup per later model run, so the first account stays as it was.
-RUN_WRITEUPS = (ROOT / "eval" / "WRITEUP-2026-12-05.md",)
+RUN_WRITEUPS = (
+    ROOT / "eval" / "WRITEUP-2026-12-05.md",
+    ROOT / "eval" / "WRITEUP-2026-12-06.md",
+)
 ALL_WRITEUPS = (WRITEUP, *RUN_WRITEUPS)
 README = ROOT / "README.md"
 MIN_WORDS = 800
