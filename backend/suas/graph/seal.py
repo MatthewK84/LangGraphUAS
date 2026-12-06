@@ -114,12 +114,19 @@ def resolve_citations(
 # Numbers that carry a unit are the ones that can fly an aircraft into the
 # ground. A bare integer in prose ("the 3 limiting factors") is not a claim about
 # the world; "90 W" is.
+#
+# A minus sign belongs to the number only when it is attached and nothing
+# word-like comes before it: "-20 C" and "(-12.5 Wh)" are negative, while the
+# hyphen in "10-20 W", "pre-20 W" or "- 20 W" is punctuation. Without the sign,
+# "-20 C" was read as "20 C" and matched a +20 C figure.
+_SIGNED_NUMBER: Final[str] = r"(?<![\w.])([-\u2212]?\d+(?:\.\d+)?)"
 _UNIT_NUMERIC: Final[re.Pattern[str]] = re.compile(
     # (?!\w) rather than \b as the trailing guard: \b after "%" requires a word
     # character next, so "55 %." never matched and percentages went unchecked.
-    r"(?<![\w.])(\d+(?:\.\d+)?)\s*(Wh|W|mAh|V|A|m/s|km/h|kph|mph|km|m|min|s|%|C)(?!\w)"
+    _SIGNED_NUMBER + r"\s*(Wh|W|mAh|V|A|m/s|km/h|kph|mph|km|m|min|s|%|C)(?!\w)"
 )
-_ANY_NUMERIC: Final[re.Pattern[str]] = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)")
+_ANY_NUMERIC: Final[re.Pattern[str]] = re.compile(_SIGNED_NUMBER)
+_UNICODE_MINUS: Final[str] = "\u2212"
 
 
 class GroundedFigure(NamedTuple):
@@ -149,9 +156,18 @@ _KEY_UNITS: Final[tuple[tuple[str, str], ...]] = (
 _ABS_TOLERANCE: Final[float] = 0.005
 
 
+def _literal(text: str) -> str:
+    """Return a matched number with a Unicode minus written as ASCII "-".
+
+    ``float`` rejects U+2212, and a flagged figure should read the same however
+    the model typed its minus sign.
+    """
+    return text.replace(_UNICODE_MINUS, "-")
+
+
 def _supported_values(supporting_text: str) -> set[float]:
     """Return every number appearing in text the brief is allowed to draw from."""
-    return {float(match) for match in _ANY_NUMERIC.findall(supporting_text)}
+    return {float(_literal(match)) for match in _ANY_NUMERIC.findall(supporting_text)}
 
 
 def _unit_for_key(key: str) -> str | None:
@@ -200,7 +216,10 @@ def _figure_from_scalar(value: object, key: str) -> list[GroundedFigure]:
 
 def figures_from_text(text: str) -> list[GroundedFigure]:
     """Return unit-bearing numbers found in supporting prose or citations."""
-    return [GroundedFigure(float(literal), unit) for literal, unit in _UNIT_NUMERIC.findall(text)]
+    return [
+        GroundedFigure(float(_literal(literal)), unit)
+        for literal, unit in _UNIT_NUMERIC.findall(text)
+    ]
 
 
 def _is_supported(literal: str, supported: set[float]) -> bool:
@@ -248,19 +267,20 @@ def unsupported_numerics(
     unit sealed figure will slip through. The seal is what makes that
     survivable: no number here can change a decision or a stored field.
     """
+    claimed: list[tuple[str, str]] = [
+        (_literal(literal), unit) for literal, unit in _UNIT_NUMERIC.findall(prose)
+    ]
     if figures is not None:
         allowed: list[GroundedFigure] = [*figures, *figures_from_text(supporting_text)]
-        found: list[str] = []
-        for literal, unit in _UNIT_NUMERIC.findall(prose):
-            if not any(_figure_matches(literal, unit, item) for item in allowed):
-                found.append(f"{literal} {unit}")
-        return found
+        return [
+            f"{literal} {unit}"
+            for literal, unit in claimed
+            if not any(_figure_matches(literal, unit, item) for item in allowed)
+        ]
     supported: set[float] = _supported_values(supporting_text)
-    found = []
-    for literal, unit in _UNIT_NUMERIC.findall(prose):
-        if not _is_supported(literal, supported):
-            found.append(f"{literal} {unit}")
-    return found
+    return [
+        f"{literal} {unit}" for literal, unit in claimed if not _is_supported(literal, supported)
+    ]
 
 
 def ground_narrative(

@@ -8,7 +8,8 @@ the format.
 
 ## Week of 2026-12-07
 
-- Scorer fix for #264: `invented_number` counts a figure the prompt handed the model as grounded (the airframe and payload figures, the sealed hover and residual on a sealed track, and a given distance or time restated in km or minutes), so a narrative quoting its prompt is no longer scored as inventing; `eval/rescore.py` re-scores committed files from their stored replies, and `eval/results/2026-12-05/` is re-scored: Mistral `unaided` 23 to 2, and `model_authored` 60, 28, 20 and 3 to 18, 7, 4 and 0; the seal is unchanged (#269).
+- Scorer fix for #264: `invented_number` counts a figure the prompt handed the model as grounded (the airframe and payload figures, the sealed hover and residual on a sealed track, and a given distance or time restated exactly in km or minutes), so a narrative quoting its prompt is no longer scored as inventing; `eval/rescore.py` re-scores committed files from their stored replies, and `eval/results/2026-12-05/` is re-scored: Mistral `unaided` 23 to 2, and `model_authored` 60, 28, 20 and 3 to 6, 4, 1 and 0 (#269).
+- Seal: the number check reads an attached minus sign, ASCII or U+2212, as part of the figure, so "-20 C" no longer matches a +20 C figure and a brief quoting a negative sealed residual is no longer withheld; the hyphen in "10-20 W" is still punctuation, and committed `narrative_source` values stay as recorded at run time (#269).
 
 ## Week of 2026-11-30
 

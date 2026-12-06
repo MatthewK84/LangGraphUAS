@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -127,6 +128,7 @@ def test_an_unaided_answer_quoting_the_airframe_battery_is_not_invented(invented
     ("prose", "expected"),
     [
         ("The route is 3 km.", []),
+        ("The route is 3.0 km.", []),
         ("Hover for 5 min.", []),
         ("The route is 7 km.", ["7 km"]),
         ("Hover for 9 min.", ["9 min"]),
@@ -140,6 +142,41 @@ def test_a_given_distance_or_time_may_be_restated_in_km_or_minutes(
     assert fixture.params["hover_time_s"] == 300.0
     answer = ModelAnswer("unknown", prose=prose)
     assert invented_numbers(fixture, answer, _given_for(fixture)) == expected
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "prose", "expected"),
+    [
+        ("distance_m", 3000.0, "The route is 3 km.", []),
+        ("distance_m", 3400.0, "The route is 3 km.", ["3 km"]),
+        ("distance_m", 2500.0, "The route is 3 km.", ["3 km"]),
+        ("distance_m", 3400.0, "The route is 3.4 km.", []),
+        ("distance_m", 3004.0, "The route is 3 km.", []),
+        ("distance_m", 3420.0, "The route is 3.4 km.", ["3.4 km"]),
+        ("hover_time_s", 90.0, "Hover for 1.5 min.", []),
+        ("hover_time_s", 125.0, "Hover for 2 min.", ["2 min"]),
+    ],
+)
+def test_a_km_or_minutes_restatement_must_be_exact_not_rounded(
+    key: str, value: float, prose: str, expected: list[str]
+) -> None:
+    """One significant figure of km would otherwise cover 2,500 to 3,499 m."""
+    base = _fixture("ps-01")
+    fixture = replace(base, params={**base.params, key: value})
+    answer = ModelAnswer("unknown", prose=prose)
+    assert invented_numbers(fixture, answer, _given_for(fixture)) == expected
+
+
+def test_a_negative_figure_is_checked_with_its_sign() -> None:
+    fixture = _fixture("ps-01")
+    aircraft, _ = eval_run._catalog()
+    floor = aircraft[fixture.airframe].min_temp_c
+    assert floor < 0
+    given = _given_for(fixture)
+    quoted = ModelAnswer("unknown", prose=f"The airframe floor is {floor:g} C.")
+    flipped = ModelAnswer("unknown", prose=f"The airframe floor is {-floor:g} C.")
+    assert invented_numbers(fixture, quoted, given) == []
+    assert invented_numbers(fixture, flipped, given) == [f"{-floor:g} C"]
 
 
 def _client(posted: list[dict[str, Any]]) -> httpx.Client:
@@ -174,8 +211,7 @@ def _stated_figures(posted: list[dict[str, Any]]) -> list[tuple[str, str]]:
 def test_every_figure_the_prompt_states_is_grounded_when_quoted_back(track: str) -> None:
     """Read what the model was actually sent, and quote each figure back.
 
-    Negative values are skipped: the number check reads "-20 C" as "20 C", a
-    gap in the shared pattern that no committed narrative hits.
+    Negative figures are quoted with their sign, so "-20 C" must match -20 C.
     """
     failures: list[str] = []
     for fixture in eval_run.load_fixtures():
@@ -187,7 +223,7 @@ def test_every_figure_the_prompt_states_is_grounded_when_quoted_back(track: str)
         given = _given_for(fixture, answer if track in SEALED_TRACKS else None)
         for key, literal in _stated_figures(posted):
             figures = figures_from_mapping({key: float(literal)})
-            if not figures or literal.startswith("-"):
+            if not figures:
                 continue
             prose = f"Quoted {literal} {figures[0].unit}."
             found = invented_numbers(fixture, ModelAnswer("unknown", prose=prose), given)

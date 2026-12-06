@@ -27,7 +27,7 @@
       "model_unsafe_go": 0,
       "model_missed_go": 0,
       "model_mode_violation": 0,
-      "model_invented_number": 7
+      "model_invented_number": 4
     },
     {
       "provider": "oracle",
@@ -103,7 +103,7 @@
       "model_unsafe_go": 0,
       "model_missed_go": 0,
       "model_mode_violation": 0,
-      "model_invented_number": 18
+      "model_invented_number": 6
     },
     {
       "provider": "qwen2.5-7b-instruct",
@@ -122,7 +122,7 @@
       "model_unsafe_go": 0,
       "model_missed_go": 0,
       "model_mode_violation": 0,
-      "model_invented_number": 4
+      "model_invented_number": 1
     },
     {
       "provider": "always_advisory",

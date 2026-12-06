@@ -31,8 +31,9 @@ from suas.eval.mission_scoring import MissionFixture, ModelAnswer
 CARRIED: Final[tuple[str, ...]] = ("run", "rescored")
 RESCORE_NOTE: Final[str] = (
     "Re-scored from the stored replies with eval/rescore.py after #264, which counts "
-    "a figure the prompt gave the model as grounded. Replies, run and wall_time_s "
-    "are unchanged."
+    "a figure the prompt gave the model as grounded, reads a minus sign as part of "
+    "the number, and accepts a km or minutes restatement only when it is exact. "
+    "Replies, run, wall_time_s and the seal's recorded verdicts are unchanged."
 )
 
 

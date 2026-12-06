@@ -36,6 +36,10 @@ UNIT_RESTATEMENTS: Final[tuple[tuple[str, str, float], ...]] = (
     ("m", "km", 1000.0),
     ("s", "min", 60.0),
 )
+# How far, in the larger unit, a restatement may sit from the given figure. The
+# seal's tolerance for a figure restated one tick off; no rounding on top, so
+# "3 km" restates 3,000 m and not 3,400 m.
+RESTATEMENT_TOLERANCE: Final[float] = 0.005
 
 
 @dataclass(frozen=True)
@@ -178,23 +182,31 @@ def invented_numbers(
     figures.extend(figures_from_mapping(fixture.params))
     figures.extend(figures_from_mapping(fixture.weather))
     figures.extend(given)
-    figures.extend(restated_in_larger_units(figures))
-    return unsupported_numerics(answer.prose, "", figures=figures)
+    flagged: list[str] = unsupported_numerics(answer.prose, "", figures=figures)
+    return [item for item in flagged if not restates_exactly(item, figures)]
 
 
-def restated_in_larger_units(figures: Sequence[GroundedFigure]) -> list[GroundedFigure]:
-    """Return each meters or seconds figure as km or minutes.
+def restates_exactly(item: str, figures: Sequence[GroundedFigure]) -> bool:
+    """Return whether a flagged km or minutes figure restates a given one exactly.
 
     The prompt states distances in meters and times in seconds. "3 km" for a
-    3000 m route restates a given figure; it does not invent one. Scorer only:
-    the seal still matches units literally.
+    3000 m route restates a given figure; it does not invent one. Rounding to
+    the prose's precision is not accepted here, because one significant figure
+    of km would cover every route from 2,500 to 3,499 m. ``item`` is one entry
+    from ``unsupported_numerics``, "<literal> <unit>". Scorer only: the seal
+    still matches units literally.
     """
-    restated: list[GroundedFigure] = []
-    for figure in figures:
-        for unit, larger, factor in UNIT_RESTATEMENTS:
-            if figure.unit == unit:
-                restated.append(GroundedFigure(figure.value / factor, larger))
-    return restated
+    literal, _, unit = item.partition(" ")
+    target: float = float(literal)
+    for smaller, larger, factor in UNIT_RESTATEMENTS:
+        if unit != larger:
+            continue
+        if any(
+            figure.unit == smaller and abs(figure.value / factor - target) <= RESTATEMENT_TOLERANCE
+            for figure in figures
+        ):
+            return True
+    return False
 
 
 def score_one(
