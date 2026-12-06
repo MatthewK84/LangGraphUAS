@@ -30,6 +30,9 @@ from suas.schemas.responses import Calculations, WeatherReading
 _DEFAULT_TEMPERATURE: Final[float] = 0.0
 _DEFAULT_SEED: Final[int] = 42
 _DEFAULT_TIMEOUT_S: Final[float] = 180.0
+# The turn that offers assess_mission is capped. A call takes a few dozen
+# tokens; a model that repeats the call, or writes prose instead, stops here.
+TOOL_TURN_MAX_TOKENS: Final[int] = 128
 _JSON_FENCE: Final[re.Pattern[str]] = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 _FIRST_OBJECT: Final[re.Pattern[str]] = re.compile(r"\{.*\}", re.DOTALL)
 
@@ -461,55 +464,75 @@ class OpenAICompatibleProvider:
         )
 
     def _complete(self, messages: list[dict[str, Any]], fixture: MissionFixture) -> str:
-        """Run the chat loop, dispatching tool calls when the track allows them."""
+        """Return the model's final reply, offering the tool first on calculator_tool.
+
+        The tool and the response schema are never sent together. A strict
+        JSON-schema grammar leaves a model no way to emit a tool call, which is
+        why no call was recorded on calculator_tool from 2026-11-15 until the
+        two were split.
+        """
         client = self._client or httpx.Client(timeout=self.endpoint.timeout_s)
         owns = self._client is None
         try:
-            for _ in range(4):
-                body: dict[str, Any] = {
-                    "model": self.endpoint.model,
-                    "messages": messages,
-                    "temperature": self.endpoint.temperature,
-                    "seed": self.endpoint.seed,
-                    "response_format": self._response_format(),
-                }
-                if self.track == "calculator_tool":
-                    body["tools"] = [ASSESS_TOOL]
-                response = client.post(
-                    self._chat_url(),
-                    headers={
-                        "Authorization": f"Bearer {self.endpoint.api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json=body,
-                )
-                response.raise_for_status()
-                message = response.json()["choices"][0]["message"]
-                tool_calls = message.get("tool_calls") or []
-                if tool_calls and self.track == "calculator_tool":
-                    messages.append(
-                        {
-                            "role": "assistant",
-                            "content": message.get("content") or "",
-                            "tool_calls": tool_calls,
-                        }
-                    )
-                    for call in tool_calls:
-                        result = self._run_tool(call, fixture)
-                        self.last_tool_results.append(result)
-                        messages.append(
-                            {
-                                "role": "tool",
-                                "tool_call_id": call.get("id", ""),
-                                "content": json.dumps(result),
-                            }
-                        )
-                    continue
-                return str(message.get("content") or "")
-            return ""
+            if self.track == "calculator_tool":
+                self._offer_tool(client, messages, fixture)
+            return self._final_reply(client, messages)
         finally:
             if owns:
                 client.close()
+
+    def _offer_tool(
+        self, client: httpx.Client, messages: list[dict[str, Any]], fixture: MissionFixture
+    ) -> None:
+        """Offer assess_mission once, without the schema, and run its first call.
+
+        Text written instead of a call is discarded: on every track the
+        narrative comes from the schema-bound final turn, so the only
+        difference calculator_tool makes is a tool result in the conversation.
+        Repeats of the call are dropped; the tool takes no arguments.
+        """
+        body = self._body(messages)
+        body["tools"] = [ASSESS_TOOL]
+        body["max_tokens"] = TOOL_TURN_MAX_TOKENS
+        calls = self._post(client, body).get("tool_calls") or []
+        if not calls:
+            return
+        call = calls[0]
+        result = self._run_tool(call, fixture)
+        self.last_tool_results.append(result)
+        messages.append({"role": "assistant", "content": "", "tool_calls": [call]})
+        messages.append(
+            {"role": "tool", "tool_call_id": call.get("id", ""), "content": json.dumps(result)}
+        )
+
+    def _final_reply(self, client: httpx.Client, messages: list[dict[str, Any]]) -> str:
+        """Return the schema-bound reply. No tool is offered on this turn."""
+        body = self._body(messages)
+        body["response_format"] = self._response_format()
+        return str(self._post(client, body).get("content") or "")
+
+    def _body(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
+        """Return the request fields every turn shares."""
+        return {
+            "model": self.endpoint.model,
+            "messages": messages,
+            "temperature": self.endpoint.temperature,
+            "seed": self.endpoint.seed,
+        }
+
+    def _post(self, client: httpx.Client, body: dict[str, Any]) -> dict[str, Any]:
+        """Send one chat request and return the first choice's message."""
+        response = client.post(
+            self._chat_url(),
+            headers={
+                "Authorization": f"Bearer {self.endpoint.api_key}",
+                "Content-Type": "application/json",
+            },
+            json=body,
+        )
+        response.raise_for_status()
+        message: dict[str, Any] = response.json()["choices"][0]["message"]
+        return message
 
     def _response_format(self) -> dict[str, Any]:
         """Return the JSON schema this track constrains the model to."""

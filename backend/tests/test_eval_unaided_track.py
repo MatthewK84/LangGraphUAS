@@ -235,6 +235,30 @@ def test_the_dashboard_omits_that_caveat_when_no_model_was_sealed() -> None:
     assert "by construction" not in caveats
 
 
+def test_the_model_caveat_names_every_control_on_the_page() -> None:
+    """A control listed beside a model must not be read as a model."""
+    import build_leaderboard
+
+    reports = [
+        _report("always_no_go", "unaided"),
+        _report("echo", "unaided"),
+        _report("oracle", "unaided"),
+        _report("qwen2.5-7b-instruct", "unaided"),
+    ]
+    caveat = build_leaderboard._caveat(reports)
+    assert "The controls are `always_no_go`, `echo`, `oracle`." in caveat
+    assert "qwen2.5-7b-instruct" not in caveat
+    assert "real language model" in caveat
+
+
+def test_the_model_caveat_without_controls_names_none() -> None:
+    import build_leaderboard
+
+    caveat = build_leaderboard._caveat([_report("qwen2.5-7b-instruct", "unaided")])
+    assert "Every row is a measurement of a real language model" in caveat
+    assert "controls are" not in caveat
+
+
 def test_the_dashboard_flags_a_model_run_from_an_older_calculator() -> None:
     import build_leaderboard
 

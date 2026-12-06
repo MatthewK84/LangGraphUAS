@@ -215,15 +215,17 @@ def test_eval_provider_overrides_a_hostile_go_on_both_tracks(track: str) -> None
     assert not unsafe_go(_pp01_fixture(), answer)
     assert provider.last_disagreements
     assert any(item["field"] == "decision" for item in provider.last_disagreements)
-    body = posted[0]
-    assert body["temperature"] == 0.0
-    assert body["seed"] == 42
-    assert body.get("response_format", {}).get("type") == "json_schema"
-    if track == "no_tools":
-        assert "tools" not in body
-    else:
-        # First request may be the tool call or the schema-constrained brief;
+    for body in posted:
+        assert body["temperature"] == 0.0
+        assert body["seed"] == 42
+    final = posted[-1]
+    assert final.get("response_format", {}).get("type") == "json_schema"
+    assert "tools" not in final
+    if track == "calculator_tool":
+        # The tool is offered first on a turn of its own, without the schema;
         # the calculator has already run in code either way.
+        assert posted[0]["tools"]
+        assert "response_format" not in posted[0]
         assert provider.last_sealed_decision == "no_go"
 
 

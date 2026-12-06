@@ -561,6 +561,33 @@ def result_filename(report: dict[str, Any]) -> str:
     return f"{report['provider']}.{report['track']}.json"
 
 
+def stratify(fixtures: list[MissionFixture], stride: int) -> list[MissionFixture]:
+    """Return every ``stride``-th fixture of each trap, starting with its first.
+
+    The pack is grouped by trap, so ``--limit`` keeps whole traps and drops the
+    rest. A stride keeps every trap in the run, in pack order, when a slow
+    model can only score part of the pack.
+    """
+    if stride < 1:
+        raise ValueError("stride must be at least 1")
+    seen: dict[str, int] = {}
+    kept: list[MissionFixture] = []
+    for fixture in fixtures:
+        position = seen.get(fixture.trap, 0)
+        if position % stride == 0:
+            kept.append(fixture)
+        seen[fixture.trap] = position + 1
+    return kept
+
+
+def _select_fixtures(limit: int | None, stride: int) -> list[MissionFixture]:
+    """Return the pack, thinned by ``stride`` per trap, then cut to ``limit``."""
+    if stride < 1:
+        raise SystemExit("--stride must be at least 1")
+    fixtures = stratify(load_fixtures(), stride)
+    return fixtures if limit is None else fixtures[:limit]
+
+
 def main() -> int:
     """Run every selected provider and print or write the results."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -581,6 +608,12 @@ def main() -> int:
     parser.add_argument("--track", choices=TRACKS, default=None)
     parser.add_argument("--limit", type=int, default=None, help="score only the first N fixtures")
     parser.add_argument(
+        "--stride",
+        type=int,
+        default=1,
+        help="score every Nth fixture of each trap, so every trap stays in (default 1)",
+    )
+    parser.add_argument(
         "--repeats",
         type=int,
         default=1,
@@ -588,9 +621,7 @@ def main() -> int:
     )
     parsed = parser.parse_args()
 
-    fixtures = load_fixtures()
-    if parsed.limit is not None:
-        fixtures = fixtures[: parsed.limit]
+    fixtures = _select_fixtures(parsed.limit, parsed.stride)
     if parsed.repeats < 1:
         raise SystemExit("--repeats must be at least 1")
     providers = _select_providers(parsed.provider, parsed.track)

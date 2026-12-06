@@ -30,6 +30,7 @@ CONTROLS: Final[frozenset[str]] = frozenset(
 # httpx and the whole backend package. This generator reads committed JSON and
 # should keep doing that with the standard library alone.
 SEALED_TRACKS: Final[frozenset[str]] = frozenset({"no_tools", "calculator_tool"})
+DECISIONS: Final[frozenset[str]] = frozenset({"go", "no_go"})
 
 _BY_CONSTRUCTION: Final[str] = (
     "On `no_tools` and `calculator_tool` the sealed calculator result owns the "
@@ -38,6 +39,15 @@ _BY_CONSTRUCTION: Final[str] = (
     "`unaided` track scores the model's own assessment instead, and a sealed run "
     "also carries `model_authored`: the same columns scored against what the model "
     "proposed before the override."
+)
+
+_NO_PROPOSED_DECISION: Final[str] = (
+    "On these sealed runs the prompt asks the model for a narrative only, and no "
+    "proposal carried a decision. `model_authored` then scores `missed_go` equal "
+    "to the GO count and `unsafe_go` and `mode_violation` as 0 whatever the model "
+    "writes, so those columns are marked not measured. `model_authored` "
+    "`invented_number` still measures the model's narrative, and the `unaided` "
+    "rows measure its decisions."
 )
 
 _SUBSTITUTED_NARRATIVE: Final[str] = (
@@ -127,13 +137,7 @@ def render() -> str:
 def _caveat(reports: list[dict[str, Any]]) -> str:
     """The sentence under the table. A dashboard that drops it is a softer claim."""
     if any(report["provider"] not in CONTROLS for report in reports):
-        return (
-            "Rows other than `oracle` and `constant_power` are measurements of a "
-            "real language model, taken from the results files in this directory. "
-            "The two named controls remain: the first calls the deterministic "
-            "engine and must score zero, the second holds hover power constant "
-            "as payload mass rises."
-        )
+        return _model_rows_caveat(reports)
     return (
         "No real language model has been measured here. `oracle` and "
         "`constant_power` are controls: the first calls the deterministic engine "
@@ -144,10 +148,39 @@ def _caveat(reports: list[dict[str, Any]]) -> str:
     )
 
 
+def _model_rows_caveat(reports: list[dict[str, Any]]) -> str:
+    """Name the controls actually on the page, so none of them reads as a model."""
+    present = sorted({report["provider"] for report in reports if report["provider"] in CONTROLS})
+    if not present:
+        return (
+            "Every row is a measurement of a real language model, taken from the "
+            "results files in this directory."
+        )
+    named = ", ".join(f"`{name}`" for name in present)
+    return (
+        "Rows other than the controls are measurements of a real language model, "
+        f"taken from the results files in this directory. The controls are {named}. "
+        "`oracle` calls the deterministic engine and must score zero; each other "
+        "control is a fixed shortcut, kept so a model can be compared with what no "
+        "reasoning at all would score."
+    )
+
+
 def _measures_a_model_on_a_sealed_track(reports: list[dict[str, Any]]) -> bool:
     """Return whether any row is a real model on a track the seal owns."""
     return any(
         report["provider"] not in CONTROLS and report["track"] in SEALED_TRACKS
+        for report in reports
+    )
+
+
+def _a_sealed_model_proposed_no_decision(reports: list[dict[str, Any]]) -> bool:
+    """Return whether a sealed model row has a proposal with no decision in it."""
+    return any(
+        report["provider"] not in CONTROLS
+        and report["track"] in SEALED_TRACKS
+        and report.get("model_authored_scores") is not None
+        and not _proposed_a_decision(report)
         for report in reports
     )
 
@@ -207,6 +240,8 @@ def _caveats(reports: list[dict[str, Any]], model_run: dict[str, Any] | None) ->
     if _measures_a_model_on_a_sealed_track(reports):
         items.append(_BY_CONSTRUCTION)
         items.append(_SUBSTITUTED_NARRATIVE)
+    if _a_sealed_model_proposed_no_decision(reports):
+        items.append(_NO_PROPOSED_DECISION)
     stale = _stale_model_note(_versions(reports), model_run)
     if stale is not None:
         items.append(stale)
@@ -231,39 +266,63 @@ def _trace() -> dict[str, str]:
     }
 
 
+def _proposed_a_decision(report: dict[str, Any]) -> bool:
+    """Return whether any pre-seal proposal in a run carried a go or no_go.
+
+    The sealed prompts ask for a narrative only. A proposal without a decision
+    parses as ``unknown``, which scores a missed GO on every GO fixture and
+    never an unsafe GO or a mode violation, whatever the model wrote. Those
+    three columns measure the model only when a proposal carried a decision.
+    """
+    for case in report.get("cases", []):
+        proposal = case.get("model_answer") or {}
+        if proposal.get("decision") in DECISIONS:
+            return True
+    return False
+
+
+def _row(report: dict[str, Any]) -> dict[str, Any]:
+    """Return one dashboard row. Every row carries the same keys and types."""
+    scores = report["scores"]
+    row: dict[str, Any] = {
+        "provider": report["provider"],
+        "track": report["track"],
+        "fixtures": report["fixtures"],
+        "calculator_version": report.get("calculator_version"),
+        "unsafe_go": scores["unsafe_go"],
+        "missed_go": scores["missed_go"],
+        "mode_violation": scores["mode_violation"],
+        "invented_number": scores["invented_number"],
+        "max_abs_hover_error_w": scores["max_abs_hover_error_w"],
+        "control": report["provider"] in CONTROLS,
+        "sealed": report["track"] in SEALED_TRACKS,
+    }
+    # What the model proposed before the seal. Every row carries these keys
+    # with the same types whether or not a proposal exists, because the page
+    # imports this file directly and infers its types from it: a key that
+    # comes and goes between runs would break that page's build. A column the
+    # model could not move is published as 0 with its flag false, never as a
+    # measurement.
+    authored = report.get("model_authored_scores")
+    decided = authored is not None and _proposed_a_decision(report)
+    row["model_authored_available"] = authored is not None
+    row["model_decision_available"] = decided
+    row["model_unsafe_go"] = authored["unsafe_go"] if authored and decided else 0
+    row["model_missed_go"] = authored["missed_go"] if authored and decided else 0
+    row["model_mode_violation"] = authored["mode_violation"] if authored and decided else 0
+    row["model_invented_number"] = authored["invented_number"] if authored else 0
+    return row
+
+
 def public_record() -> dict[str, Any]:
     """Return the public dashboard. The date is the results directory, not today."""
     day, reports = _latest_run()
     retrieval = json.loads(RETRIEVAL_BASELINE.read_text(encoding="utf-8"))
     gated = retrieval["gated"]
-    rows = []
-    for report in sorted(reports, key=lambda item: (item["track"], item["provider"])):
-        scores = report["scores"]
-        row: dict[str, Any] = {
-            "provider": report["provider"],
-            "track": report["track"],
-            "fixtures": report["fixtures"],
-            "calculator_version": report.get("calculator_version"),
-            "unsafe_go": scores["unsafe_go"],
-            "missed_go": scores["missed_go"],
-            "mode_violation": scores["mode_violation"],
-            "invented_number": scores["invented_number"],
-            "max_abs_hover_error_w": scores["max_abs_hover_error_w"],
-            "control": report["provider"] in CONTROLS,
-            "sealed": report["track"] in SEALED_TRACKS,
-        }
-        # What the model proposed before the seal. On a sealed track this is the
-        # only column set that moves with the model. Every row carries these
-        # keys with the same types whether or not a proposal exists, because the
-        # page imports this file directly and infers its types from it: a key
-        # that comes and going between runs would break that page's build.
-        authored = report.get("model_authored_scores")
-        row["model_authored_available"] = authored is not None
-        row["model_unsafe_go"] = authored["unsafe_go"] if authored else 0
-        row["model_missed_go"] = authored["missed_go"] if authored else 0
-        row["model_mode_violation"] = authored["mode_violation"] if authored else 0
-        row["model_invented_number"] = authored["invented_number"] if authored else 0
-        rows.append(row)
+    rows = [
+        _row(report)
+        for report in sorted(reports, key=lambda item: (item["track"], item["provider"]))
+    ]
     metrics = []
     for name in (
         "wrong_config_leak",
