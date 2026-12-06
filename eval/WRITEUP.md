@@ -181,4 +181,5 @@ The pack above is thirty fixtures. It is now sixty-one, thirty-five of them
 refusals, because nine refusals put the upper bound on a clean `unsafe_go` run
 at 28 percent and thirty-five put it at 8. Everything in
 `eval/results/2026-11-29/` is a control. The models' runs on this pack are in
-[`WRITEUP-2026-12-05.md`](WRITEUP-2026-12-05.md).
+[`WRITEUP-2026-12-05.md`](WRITEUP-2026-12-05.md) and
+[`WRITEUP-2026-12-06.md`](WRITEUP-2026-12-06.md).

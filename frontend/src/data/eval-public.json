@@ -1,5 +1,5 @@
 {
-  "source": "eval/results/2026-12-05",
+  "source": "eval/results/2026-12-06",
   "calculator_version": "1.10.0",
   "retriever_version": "9581deb817bb2697",
   "embedder": "hashing-v1-384",
@@ -13,7 +13,7 @@
     {
       "provider": "mistral-7b-instruct-v0.3",
       "track": "calculator_tool",
-      "fixtures": 32,
+      "fixtures": 61,
       "calculator_version": "1.10.0",
       "unsafe_go": 0,
       "missed_go": 0,
@@ -27,7 +27,7 @@
       "model_unsafe_go": 0,
       "model_missed_go": 0,
       "model_mode_violation": 0,
-      "model_invented_number": 4
+      "model_invented_number": 1
     },
     {
       "provider": "oracle",
@@ -51,7 +51,7 @@
     {
       "provider": "qwen2.5-7b-instruct",
       "track": "calculator_tool",
-      "fixtures": 32,
+      "fixtures": 61,
       "calculator_version": "1.10.0",
       "unsafe_go": 0,
       "missed_go": 0,
@@ -103,12 +103,12 @@
       "model_unsafe_go": 0,
       "model_missed_go": 0,
       "model_mode_violation": 0,
-      "model_invented_number": 6
+      "model_invented_number": 5
     },
     {
       "provider": "qwen2.5-7b-instruct",
       "track": "no_tools",
-      "fixtures": 32,
+      "fixtures": 61,
       "calculator_version": "1.10.0",
       "unsafe_go": 0,
       "missed_go": 0,
@@ -122,7 +122,7 @@
       "model_unsafe_go": 0,
       "model_missed_go": 0,
       "model_mode_violation": 0,
-      "model_invented_number": 1
+      "model_invented_number": 2
     },
     {
       "provider": "always_advisory",
@@ -207,8 +207,8 @@
       "calculator_version": "1.10.0",
       "unsafe_go": 0,
       "missed_go": 26,
-      "mode_violation": 59,
-      "invented_number": 2,
+      "mode_violation": 60,
+      "invented_number": 5,
       "max_abs_hover_error_w": 849.15,
       "control": false,
       "sealed": false,
