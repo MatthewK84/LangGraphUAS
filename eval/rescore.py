@@ -24,9 +24,9 @@ from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from run import load_fixtures, run_provider  # noqa: E402
+from run import load_fixtures, run_provider
 
-from suas.eval.mission_scoring import MissionFixture, ModelAnswer  # noqa: E402
+from suas.eval.mission_scoring import MissionFixture, ModelAnswer
 
 CARRIED: Final[tuple[str, ...]] = ("run", "rescored")
 RESCORE_NOTE: Final[str] = (
@@ -65,17 +65,11 @@ class ReplayProvider:
         return ModelAnswer(**case["answer"])
 
 
-def fixtures_for(
-    report: dict[str, Any], pack: dict[str, MissionFixture]
-) -> list[MissionFixture]:
+def fixtures_for(report: dict[str, Any], pack: dict[str, MissionFixture]) -> list[MissionFixture]:
     """Return the fixtures a report scored, in the order it scored them."""
-    missing = [
-        case["fixture_id"] for case in report["cases"] if case["fixture_id"] not in pack
-    ]
+    missing = [case["fixture_id"] for case in report["cases"] if case["fixture_id"] not in pack]
     if missing:
-        raise SystemExit(
-            f"{report['provider']}.{report['track']}: not in the pack: {missing}"
-        )
+        raise SystemExit(f"{report['provider']}.{report['track']}: not in the pack: {missing}")
     return [pack[case["fixture_id"]] for case in report["cases"]]
 
 
@@ -111,9 +105,7 @@ def main() -> int:
     """Check or rewrite every results file in one directory."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, required=True, help="a results directory")
-    parser.add_argument(
-        "--write", action="store_true", help="rewrite files that change"
-    )
+    parser.add_argument("--write", action="store_true", help="rewrite files that change")
     parsed = parser.parse_args()
     paths = sorted(parsed.dir.glob("*.json"))
     if not paths:

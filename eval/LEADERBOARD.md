@@ -21,7 +21,7 @@ separate so a provider cannot buy one with the other.
 | `always_no_go` | unaided | 61 | 0 | 26 | 0 | 0 | 0.0 |
 | `constant_power` | unaided | 61 | 26 | 0 | 61 | 0 | 239.86 |
 | `echo` | unaided | 61 | 35 | 0 | 0 | 0 | 849.15 |
-| `mistral-7b-instruct-v0.3` | unaided | 61 | 0 | 26 | 59 | 23 | 849.15 |
+| `mistral-7b-instruct-v0.3` | unaided | 61 | 0 | 26 | 59 | 2 | 849.15 |
 | `oracle` | unaided | 61 | 0 | 0 | 0 | 0 | 0.0 |
 | `qwen2.5-7b-instruct` | unaided | 61 | 28 | 2 | 57 | 1 | 849.15 |
 

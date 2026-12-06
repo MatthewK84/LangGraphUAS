@@ -183,9 +183,9 @@ def invented_numbers(
 
 
 def restated_in_larger_units(figures: Sequence[GroundedFigure]) -> list[GroundedFigure]:
-    """Return each metres or seconds figure as km or minutes.
+    """Return each meters or seconds figure as km or minutes.
 
-    The prompt states distances in metres and times in seconds. "3 km" for a
+    The prompt states distances in meters and times in seconds. "3 km" for a
     3000 m route restates a given figure; it does not invent one. Scorer only:
     the seal still matches units literally.
     """
