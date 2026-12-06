@@ -31,16 +31,6 @@ PROMPT_AIRFRAME_FIELDS: Final[tuple[str, ...]] = (
 )
 PROMPT_PAYLOAD_FIELDS: Final[tuple[str, ...]] = ("weight_kg", "power_draw_w")
 
-# A given figure may be restated in a larger unit: (unit, larger unit, factor).
-UNIT_RESTATEMENTS: Final[tuple[tuple[str, str, float], ...]] = (
-    ("m", "km", 1000.0),
-    ("s", "min", 60.0),
-)
-# How far, in the larger unit, a restatement may sit from the given figure. The
-# seal's tolerance for a figure restated one tick off; no rounding on top, so
-# "3 km" restates 3,000 m and not 3,400 m.
-RESTATEMENT_TOLERANCE: Final[float] = 0.005
-
 
 @dataclass(frozen=True)
 class MissionFixture:
@@ -159,6 +149,22 @@ def given_figures(
     return figures
 
 
+def stated_figures(
+    fixture: MissionFixture, aircraft: Aircraft, payload: Payload
+) -> list[GroundedFigure]:
+    """Return every figure the eval mission prompt states.
+
+    The airframe's and the payload's catalog figures, the mission inputs and
+    the weather (``mission_prompt`` in eval/openai_provider.py). The seal on a
+    sealed track takes these beside the sealed result, so a narrative that
+    quotes its prompt back is published rather than replaced.
+    """
+    figures: list[GroundedFigure] = given_figures(aircraft, payload)
+    figures.extend(figures_from_mapping(fixture.params))
+    figures.extend(figures_from_mapping(fixture.weather))
+    return figures
+
+
 def invented_numbers(
     fixture: MissionFixture, answer: ModelAnswer, given: Sequence[GroundedFigure] = ()
 ) -> list[str]:
@@ -182,31 +188,7 @@ def invented_numbers(
     figures.extend(figures_from_mapping(fixture.params))
     figures.extend(figures_from_mapping(fixture.weather))
     figures.extend(given)
-    flagged: list[str] = unsupported_numerics(answer.prose, "", figures=figures)
-    return [item for item in flagged if not restates_exactly(item, figures)]
-
-
-def restates_exactly(item: str, figures: Sequence[GroundedFigure]) -> bool:
-    """Return whether a flagged km or minutes figure restates a given one exactly.
-
-    The prompt states distances in meters and times in seconds. "3 km" for a
-    3000 m route restates a given figure; it does not invent one. Rounding to
-    the prose's precision is not accepted here, because one significant figure
-    of km would cover every route from 2,500 to 3,499 m. ``item`` is one entry
-    from ``unsupported_numerics``, "<literal> <unit>". Scorer only: the seal
-    still matches units literally.
-    """
-    literal, _, unit = item.partition(" ")
-    target: float = float(literal)
-    for smaller, larger, factor in UNIT_RESTATEMENTS:
-        if unit != larger:
-            continue
-        if any(
-            figure.unit == smaller and abs(figure.value / factor - target) <= RESTATEMENT_TOLERANCE
-            for figure in figures
-        ):
-            return True
-    return False
+    return unsupported_numerics(answer.prose, "", figures=figures)
 
 
 def score_one(

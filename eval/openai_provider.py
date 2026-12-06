@@ -18,7 +18,7 @@ import httpx
 
 from suas.calculations.assessment import assess_mission, build_assessment
 from suas.db.seed import load_rows
-from suas.eval.mission_scoring import MissionFixture, ModelAnswer
+from suas.eval.mission_scoring import MissionFixture, ModelAnswer, stated_figures
 from suas.graph.override import apply_sealed_override
 from suas.graph.seal import ground_narrative
 from suas.schemas.assessment import AssessmentMode, DeterministicAssessment
@@ -319,6 +319,24 @@ def sealed_prompt_block(assessment: DeterministicAssessment, calculations: Calcu
     )
 
 
+def ground_sealed_narrative(
+    prose: str,
+    fixture: MissionFixture,
+    stated: tuple[Aircraft, Payload],
+    sealed: tuple[DeterministicAssessment, Calculations],
+) -> tuple[str, list[str]]:
+    """Return the narrative to publish on a sealed track, and any invented figure.
+
+    The references are the sealed result and every figure the mission prompt
+    stated (``stated_figures``), so a narrative quoting its prompt back is
+    published, while one with a figure from nowhere gets the template brief.
+    """
+    aircraft, payload = stated
+    assessment, calculations = sealed
+    given = stated_figures(fixture, aircraft, payload)
+    return ground_narrative(prose, assessment, calculations, figures=given)
+
+
 class OpenAICompatibleProvider:
     """A real-model provider talking to an OpenAI-compatible /chat/completions API."""
 
@@ -450,7 +468,9 @@ class OpenAICompatibleProvider:
         self.last_model_answer = parsed
         result = apply_sealed_override(assessment, calculations, parsed, narrative=parsed.prose)
         self.last_disagreements = list(result.disagreements)
-        published, invented = ground_narrative(result.answer.prose, assessment, calculations)
+        published, invented = ground_sealed_narrative(
+            result.answer.prose, fixture, (aircraft, payload), (assessment, calculations)
+        )
         self.last_ungrounded = invented
         self.last_narrative_source = "deterministic" if invented else "model"
         if not invented:

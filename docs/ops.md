@@ -520,8 +520,11 @@ that advisory plans are not flight approvals, and do not switch on
 **Signal.** `suas_llm_field_violations_total` jumps, split by cause in
 `suas_brief_suppressed_total{reason="contradiction"}` (the brief contradicted
 the sealed decision; log `"Brief contradicts sealed decision"`) and
-`reason="unsupported_numeric"` (a number the calculator never produced; log
-`"Brief states unsupported numeric"`).
+`reason="unsupported_numeric"` (a number found in neither the sealed result,
+the weather reading nor the cited text; log
+`"Brief states unsupported numeric"`). Through v0.5.0-eval, a brief that
+quoted the temperature or wind it was given was also counted here, because
+the weather was read only as text (#270).
 
 **Response.** The seal worked: each affected brief was replaced by the
 template. Decisions are unaffected and no acknowledgment is invalidated,

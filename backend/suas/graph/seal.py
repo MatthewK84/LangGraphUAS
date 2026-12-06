@@ -155,6 +155,17 @@ _KEY_UNITS: Final[tuple[tuple[str, str], ...]] = (
 
 _ABS_TOLERANCE: Final[float] = 0.005
 
+# A figure may be restated in a larger unit: (unit, larger unit, factor). "3 km"
+# for a 3000 m route restates a figure the brief was given; it invents nothing.
+_UNIT_RESTATEMENTS: Final[tuple[tuple[str, str, float], ...]] = (
+    ("m", "km", 1000.0),
+    ("s", "min", 60.0),
+)
+# How far, in the larger unit, a restatement may sit from the figure: the same
+# one-tick tolerance as a same-unit match, with no rounding on top. Rounding to
+# the prose's precision would let "3 km" cover every route from 2,500 to 3,499 m.
+_RESTATEMENT_TOLERANCE: Final[float] = 0.005
+
 
 def _literal(text: str) -> str:
     """Return a matched number with a Unicode minus written as ASCII "-".
@@ -245,6 +256,28 @@ def _figure_matches(literal: str, unit: str, figure: GroundedFigure) -> bool:
     return abs(figure.value - target) <= _ABS_TOLERANCE
 
 
+def _restates_exactly(literal: str, unit: str, figures: Sequence[GroundedFigure]) -> bool:
+    """Return whether a km or minutes number is exactly a meters or seconds figure."""
+    target: float = float(literal)
+    for smaller, larger, factor in _UNIT_RESTATEMENTS:
+        if unit != larger:
+            continue
+        if any(
+            figure.unit == smaller
+            and abs(figure.value / factor - target) <= _RESTATEMENT_TOLERANCE
+            for figure in figures
+        ):
+            return True
+    return False
+
+
+def _is_grounded(literal: str, unit: str, figures: Sequence[GroundedFigure]) -> bool:
+    """Return whether some figure supports a prose number, directly or restated."""
+    if any(_figure_matches(literal, unit, figure) for figure in figures):
+        return True
+    return _restates_exactly(literal, unit, figures)
+
+
 def unsupported_numerics(
     prose: str,
     supporting_text: str,
@@ -256,8 +289,9 @@ def unsupported_numerics(
     When ``figures`` is provided, matching is unit-aware: "3 W" is not
     supported by a wind speed of 3 m/s. Rounding to the precision the prose
     chose remains legitimate (119.94 W may be written "120 W"), and a
-    0.005 absolute tolerance covers a figure restated one tick off. Unit-
-    bearing numbers in ``supporting_text`` (citation excerpts) are also
+    0.005 absolute tolerance covers a figure restated one tick off. A meters
+    or seconds figure may be restated in km or minutes, but only exactly.
+    Unit-bearing numbers in ``supporting_text`` (citation excerpts) are also
     accepted. The text-only, unit-blind path is kept for callers that have
     not yet collected structured figures.
 
@@ -275,7 +309,7 @@ def unsupported_numerics(
         return [
             f"{literal} {unit}"
             for literal, unit in claimed
-            if not any(_figure_matches(literal, unit, item) for item in allowed)
+            if not _is_grounded(literal, unit, allowed)
         ]
     supported: set[float] = _supported_values(supporting_text)
     return [
@@ -288,15 +322,21 @@ def ground_narrative(
     assessment: DeterministicAssessment,
     calculations: Calculations | None,
     extra_text: str = "",
+    *,
+    figures: Sequence[GroundedFigure] = (),
 ) -> tuple[str, list[str]]:
     """Return a publishable brief, or the template if the prose invents a number.
 
     Figures are taken from the sealed assessment and the calculator output.
-    Citation or weather text can be passed as ``extra_text``.
+    ``figures`` adds the other figures the prompt handed the model, such as
+    its weather reading, so quoting the prompt back is not inventing. Citation
+    text can be passed as ``extra_text``; only numbers written with a unit
+    are read from it.
     """
     sourced: list[GroundedFigure] = figures_from_mapping(assessment.model_dump(mode="json"))
     if calculations is not None:
         sourced.extend(figures_from_mapping(calculations.model_dump(mode="json")))
+    sourced.extend(figures)
     invented: list[str] = unsupported_numerics(prose, extra_text, figures=sourced)
     if invented:
         return render_template_brief(assessment), invented
