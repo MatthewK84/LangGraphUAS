@@ -117,8 +117,8 @@ def test_a_repeated_call_is_run_once() -> None:
     assert len(provider.last_tool_results) == 1
     final = posted[1]["messages"]
     assert [m["role"] for m in final] == ["system", "user", "assistant", "tool"]
-    assert final[2]["tool_calls"] == [_call("c1")]
-    assert final[3]["tool_call_id"] == "c1"
+    assert final[2]["tool_calls"] == [_call(openai_provider.TOOL_CALL_ID)]
+    assert final[3]["tool_call_id"] == openai_provider.TOOL_CALL_ID
 
 
 def test_text_written_instead_of_a_call_is_discarded() -> None:

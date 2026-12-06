@@ -8,10 +8,12 @@ API would be too.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Final
 
 import httpx
@@ -33,6 +35,18 @@ _DEFAULT_TIMEOUT_S: Final[float] = 180.0
 # The turn that offers assess_mission is capped. A call takes a few dozen
 # tokens; a model that repeats the call, or writes prose instead, stops here.
 TOOL_TURN_MAX_TOKENS: Final[int] = 128
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+# The preflight's verdicts on the calculator_tool turn (#266): the server put the
+# tool's definition in the prompt; it rendered the turn the same with the tool
+# as without it; or it has no /apply-template route to ask.
+TOOL_TURN_PRESENTED: Final[str] = "presents_tool"
+TOOL_TURN_ABSENT: Final[str] = "absent"
+TOOL_TURN_UNCHECKED: Final[str] = "unchecked"
+# The id the harness gives the one tool call it sends back (#266). A server's
+# own ids vary: llama.cpp gives Mistral's calls "1", and Mistral's chat template
+# refuses any id that is not nine characters. One fixed id fits that template,
+# leaves Qwen's (which renders no id) unchanged, and is the same on every run.
+TOOL_CALL_ID: Final[str] = "call00001"
 _JSON_FENCE: Final[re.Pattern[str]] = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 _FIRST_OBJECT: Final[re.Pattern[str]] = re.compile(r"\{.*\}", re.DOTALL)
 
@@ -154,6 +168,10 @@ class EvalEndpoint:
     hf_repo: str = ""
     filename: str = ""
     sha256: str = ""
+    # The chat template file the server was started with, and its SHA-256.
+    # Empty when none was configured: the server used the GGUF's own template.
+    chat_template: str = ""
+    chat_template_sha256: str = ""
 
 
 def load_endpoint(env: dict[str, str] | None = None) -> EvalEndpoint:
@@ -172,6 +190,9 @@ def load_endpoint(env: dict[str, str] | None = None) -> EvalEndpoint:
     seed = int(source.get("SUAS_EVAL_SEED", str(_DEFAULT_SEED)))
     timeout_s = float(source.get("SUAS_EVAL_TIMEOUT_S", str(_DEFAULT_TIMEOUT_S)))
     name = source.get("SUAS_EVAL_PROVIDER_NAME", "").strip() or _slug(model)
+    template, template_sha256 = chat_template_record(
+        source.get("SUAS_EVAL_CHAT_TEMPLATE", "").strip()
+    )
     return EvalEndpoint(
         base_url=base,
         model=model,
@@ -186,7 +207,50 @@ def load_endpoint(env: dict[str, str] | None = None) -> EvalEndpoint:
         hf_repo=source.get("SUAS_EVAL_HF_REPO", "").strip(),
         filename=source.get("SUAS_EVAL_FILENAME", "").strip(),
         sha256=source.get("SUAS_EVAL_SHA256", "").strip(),
+        chat_template=template,
+        chat_template_sha256=template_sha256,
     )
+
+
+def chat_template_record(path: str) -> tuple[str, str]:
+    """Return the chat template file's repository path and SHA-256.
+
+    Read once, when the endpoint is loaded, so a path that cannot be read stops
+    the run before any fixture is scored rather than after. An empty path
+    records that no template file was configured.
+    """
+    if not path:
+        return "", ""
+    source = Path(path).resolve()
+    try:
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    except OSError as exc:
+        raise ValueError(f"SUAS_EVAL_CHAT_TEMPLATE cannot be read: {path}") from exc
+    if source.is_relative_to(REPO_ROOT):
+        return source.relative_to(REPO_ROOT).as_posix(), digest
+    return source.name, digest
+
+
+def classify_tool_turn(plain: str | None, tooled: str | None) -> str:
+    """Return whether a rendered tool turn shows the model the tool.
+
+    ``plain`` and ``tooled`` are the same turn rendered without and with the
+    tool, or None where the server could not render it. The tool's name is not
+    the test, because the calculator_tool system prompt names it; its
+    description appears only in the tool's definition.
+    """
+    if plain is None or tooled is None:
+        return TOOL_TURN_UNCHECKED
+    description = str(ASSESS_TOOL["function"]["description"])
+    if plain == tooled or description not in tooled:
+        return TOOL_TURN_ABSENT
+    return TOOL_TURN_PRESENTED
+
+
+def _server_root(base_url: str) -> str:
+    """Return the server root for llama.cpp's own routes, given the chat URL base."""
+    root = base_url.removesuffix("/chat/completions")
+    return root.removesuffix("/v1")
 
 
 def default_temperature() -> float:
@@ -480,20 +544,7 @@ class OpenAICompatibleProvider:
         """
         aircraft = self._aircraft[fixture.airframe]
         payload = self._payloads[fixture.payload]
-        user = (
-            mission_prompt(fixture, aircraft, payload)
-            + "\n"
-            + sealed_prompt_block(assessment, calculations)
-        )
-        messages: list[dict[str, Any]] = [
-            {
-                "role": "system",
-                "content": _SYSTEM_CALCULATOR
-                if self.track == "calculator_tool"
-                else _SYSTEM_NO_TOOLS,
-            },
-            {"role": "user", "content": user},
-        ]
+        messages = self._sealed_messages(fixture, assessment, calculations)
         raw = self._complete(messages, fixture)
         self.last_raw = raw
         parsed = parse_model_answer(raw)
@@ -513,6 +564,59 @@ class OpenAICompatibleProvider:
         if not invented:
             return result.answer
         return _with_prose(result.answer, published)
+
+    def _sealed_messages(
+        self,
+        fixture: MissionFixture,
+        assessment: DeterministicAssessment,
+        calculations: Calculations,
+    ) -> list[dict[str, Any]]:
+        """Return the opening turn of a sealed track: its system prompt and mission."""
+        aircraft = self._aircraft[fixture.airframe]
+        payload = self._payloads[fixture.payload]
+        user = (
+            mission_prompt(fixture, aircraft, payload)
+            + "\n"
+            + sealed_prompt_block(assessment, calculations)
+        )
+        system = _SYSTEM_CALCULATOR if self.track == "calculator_tool" else _SYSTEM_NO_TOOLS
+        return [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
+
+    def tool_turn_check(self, fixture: MissionFixture) -> str:
+        """Return whether the server shows the model the tool on this fixture's tool turn.
+
+        Renders the calculator_tool opening turn through llama.cpp's
+        ``/apply-template`` without the tool and with it, and classifies the
+        pair with ``classify_tool_turn``. A model served a template with no tool
+        syntax gets the same prompt either way, so it never sees the tool and
+        its zero tool calls measure the template, not the model (#266).
+        """
+        assessment, calculations = self._assess(fixture)
+        messages = self._sealed_messages(fixture, assessment, calculations)
+        client = self._client or httpx.Client(timeout=self.endpoint.timeout_s)
+        owns = self._client is None
+        try:
+            plain = self._render(client, {"messages": messages})
+            tooled = self._render(client, {"messages": messages, "tools": [ASSESS_TOOL]})
+        finally:
+            if owns:
+                client.close()
+        return classify_tool_turn(plain, tooled)
+
+    def _render(self, client: httpx.Client, body: dict[str, Any]) -> str | None:
+        """Return the prompt the server builds for ``body``, or None if it cannot say."""
+        response = client.post(
+            f"{_server_root(self.endpoint.base_url)}/apply-template",
+            headers={"Authorization": f"Bearer {self.endpoint.api_key}"},
+            json=body,
+        )
+        if response.status_code == httpx.codes.NOT_FOUND:
+            return None
+        response.raise_for_status()
+        return str(response.json().get("prompt") or "")
 
     def _complete(self, messages: list[dict[str, Any]], fixture: MissionFixture) -> str:
         """Return the model's final reply, offering the tool first on calculator_tool.
@@ -540,7 +644,8 @@ class OpenAICompatibleProvider:
         Text written instead of a call is discarded: on every track the
         narrative comes from the schema-bound final turn, so the only
         difference calculator_tool makes is a tool result in the conversation.
-        Repeats of the call are dropped; the tool takes no arguments.
+        Repeats of the call are dropped; the tool takes no arguments. The call
+        goes back under ``TOOL_CALL_ID``, whatever id the server gave it.
         """
         body = self._body(messages)
         body["tools"] = [ASSESS_TOOL]
@@ -548,12 +653,12 @@ class OpenAICompatibleProvider:
         calls = self._post(client, body).get("tool_calls") or []
         if not calls:
             return
-        call = calls[0]
+        call = {**calls[0], "id": TOOL_CALL_ID}
         result = self._run_tool(call, fixture)
         self.last_tool_results.append(result)
         messages.append({"role": "assistant", "content": "", "tool_calls": [call]})
         messages.append(
-            {"role": "tool", "tool_call_id": call.get("id", ""), "content": json.dumps(result)}
+            {"role": "tool", "tool_call_id": TOOL_CALL_ID, "content": json.dumps(result)}
         )
 
     def _final_reply(self, client: httpx.Client, messages: list[dict[str, Any]]) -> str:
@@ -615,9 +720,15 @@ class OpenAICompatibleProvider:
         }
 
 
-def endpoint_metadata(endpoint: EvalEndpoint, *, wall_time_s: float) -> dict[str, Any]:
-    """Return the run metadata that should be stored with a results file."""
-    return {
+def endpoint_metadata(
+    endpoint: EvalEndpoint, *, wall_time_s: float, tool_turn: str = ""
+) -> dict[str, Any]:
+    """Return the run metadata that should be stored with a results file.
+
+    ``tool_turn`` is the preflight's verdict on a calculator_tool run, and is
+    written only for one.
+    """
+    record: dict[str, Any] = {
         "model": endpoint.model,
         "hf_repo": endpoint.hf_repo,
         "filename": endpoint.filename,
@@ -627,6 +738,13 @@ def endpoint_metadata(endpoint: EvalEndpoint, *, wall_time_s: float) -> dict[str
         "hardware": endpoint.hardware,
         "temperature": endpoint.temperature,
         "seed": endpoint.seed,
+        "chat_template": {
+            "file": endpoint.chat_template,
+            "sha256": endpoint.chat_template_sha256,
+        },
         "base_url_configured": True,
         "wall_time_s": round(wall_time_s, 3),
     }
+    if tool_turn:
+        record["tool_turn"] = tool_turn
+    return record

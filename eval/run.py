@@ -17,7 +17,11 @@ endpoint configured by environment, never by a hardcoded host or model:
 ``SUAS_EVAL_SEED`` (default 42), ``SUAS_EVAL_PROVIDER_NAME``, and the
 ``SUAS_EVAL_QUANTIZATION`` / ``SUAS_EVAL_RUNTIME`` / ``SUAS_EVAL_HARDWARE`` /
 ``SUAS_EVAL_HF_REPO`` / ``SUAS_EVAL_FILENAME`` / ``SUAS_EVAL_SHA256``
-fields recorded in the results file. This is not invoked from CI.
+fields recorded in the results file. ``SUAS_EVAL_CHAT_TEMPLATE`` names the chat
+template file the server was started with, recorded by path and SHA-256. Before
+scoring ``calculator_tool``, the tool turn is rendered through the server's
+``/apply-template`` with and without the tool, and the run is refused if the
+model would never see it. This is not invoked from CI.
 
 Two tracks, as in docs/backlog/10:
 
@@ -57,6 +61,7 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 from openai_provider import (  # noqa: E402
+    TOOL_TURN_ABSENT,
     TRACKS,
     UNAIDED_TRACK,
     OpenAICompatibleProvider,
@@ -611,6 +616,33 @@ def _select_fixtures(limit: int | None, stride: int) -> list[MissionFixture]:
     return fixtures if limit is None else fixtures[:limit]
 
 
+def _check_tool_turns(
+    providers: Sequence[Provider], fixtures: Sequence[MissionFixture]
+) -> dict[str, str]:
+    """Return the tool-turn preflight for each calculator_tool model, by track.
+
+    Refuses the run when the server renders the tool turn the same with the
+    tool as without it: that model would never see the tool, and its zero tool
+    calls would be scored as its own (#266). Nothing is generated here.
+    """
+    checks: dict[str, str] = {}
+    for provider in providers:
+        if not isinstance(provider, OpenAICompatibleProvider) or not fixtures:
+            continue
+        if provider.track != "calculator_tool":
+            continue
+        verdict = provider.tool_turn_check(fixtures[0])
+        if verdict == TOOL_TURN_ABSENT:
+            raise SystemExit(
+                f"{provider.name}: the server renders the calculator_tool turn the "
+                "same with the tool as without it, so the model would never see "
+                "the tool. Serve a chat template that presents tools and name it "
+                "in SUAS_EVAL_CHAT_TEMPLATE (#266)."
+            )
+        checks[provider.track] = verdict
+    return checks
+
+
 def main() -> int:
     """Run every selected provider and print or write the results."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -648,6 +680,7 @@ def main() -> int:
     if parsed.repeats < 1:
         raise SystemExit("--repeats must be at least 1")
     providers = _select_providers(parsed.provider, parsed.track)
+    tool_turns = _check_tool_turns(providers, fixtures)
     if parsed.repeats > 1:
         reports = [repeat_provider(p, fixtures, parsed.repeats) for p in providers]
     else:
@@ -655,7 +688,11 @@ def main() -> int:
     if parsed.provider == "openai":
         endpoint = load_endpoint()
         for report in reports:
-            report["run"] = endpoint_metadata(endpoint, wall_time_s=report["wall_time_s"])
+            report["run"] = endpoint_metadata(
+                endpoint,
+                wall_time_s=report["wall_time_s"],
+                tool_turn=tool_turns.get(str(report["track"]), ""),
+            )
 
     for report in reports:
         _emit(json.dumps(report, indent=2))
