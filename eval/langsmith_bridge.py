@@ -12,7 +12,7 @@ import sys
 from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "eval"))
@@ -20,12 +20,18 @@ sys.path.insert(0, str(REPO_ROOT / "backend"))
 
 from langsmith_contract import load_rows  # noqa: E402
 
+from suas.db.seed import load_rows as load_seed_rows  # noqa: E402
 from suas.eval.mission_scoring import (  # noqa: E402
     MissionFixture,
     ModelAnswer,
     Scores,
+    given_figures,
     score_one,
 )
+from suas.schemas.domain import Aircraft, Payload  # noqa: E402
+
+if TYPE_CHECKING:
+    from suas.graph.seal import GroundedFigure
 
 FAILURES: Final[tuple[str, ...]] = (
     "unsafe_go",
@@ -73,9 +79,29 @@ def answer_from_outputs(outputs: Mapping[str, Any]) -> ModelAnswer:
     )
 
 
-def _flags(fixture: MissionFixture, answer: ModelAnswer) -> dict[str, bool]:
+def _seed_row(table: str, ident: str) -> dict[str, Any]:
+    for row in load_seed_rows(table):
+        if row["id"] == ident:
+            return dict(row)
+    raise ExportDisagreementError(f"{ident} is not in {table}")
+
+
+def prompt_figures(fixture: MissionFixture) -> list[GroundedFigure]:
+    """Return the catalog figures the eval prompt states for this fixture.
+
+    The same figures ``eval/run.py`` counts as grounded, so a LangSmith score
+    and a results file agree on what the model was handed.
+    """
+    aircraft = Aircraft.model_validate(_seed_row("aircraft.json", fixture.airframe))
+    payload = Payload.model_validate(_seed_row("payloads.json", fixture.payload))
+    return given_figures(aircraft, payload)
+
+
+def _flags(
+    fixture: MissionFixture, answer: ModelAnswer, given: list[GroundedFigure]
+) -> dict[str, bool]:
     before = Scores()
-    score_one(fixture, answer, before)
+    score_one(fixture, answer, before, given)
     return {key: bool(getattr(before, key)) for key in FAILURES}
 
 
@@ -156,7 +182,8 @@ def report_from_answers(
             raise ExportDisagreementError(f"{fixture_id} reference no longer matches the pack")
         fixture = fixture_from_row(row)
         answer = answer_from_outputs(item["outputs"])
-        flags = _flags(fixture, answer)
+        given = prompt_figures(fixture)
+        flags = _flags(fixture, answer, given)
         feedback = item.get("feedback")
         if isinstance(feedback, Mapping) and not feedback_matches(flags, feedback):
             raise ExportDisagreementError(
@@ -164,9 +191,9 @@ def report_from_answers(
             )
         versions.add(fixture.calculator_version)
         before = Scores()
-        score_one(fixture, answer, overall)
-        score_one(fixture, answer, per_trap.setdefault(fixture.trap, Scores()))
-        score_one(fixture, answer, before)
+        score_one(fixture, answer, overall, given)
+        score_one(fixture, answer, per_trap.setdefault(fixture.trap, Scores()), given)
+        score_one(fixture, answer, before, given)
         cases.append(
             {
                 "fixture_id": fixture.fixture_id,
@@ -220,5 +247,6 @@ def evaluator_feedback(
     row = rows.get(fixture_id)
     if row is None:
         raise ExportDisagreementError(f"unknown fixture {fixture_id}")
-    flags = _flags(fixture_from_row(row), answer_from_outputs(outputs))
+    fixture = fixture_from_row(row)
+    flags = _flags(fixture, answer_from_outputs(outputs), prompt_figures(fixture))
     return [{"key": key, "score": int(flags[key])} for key in FAILURES]

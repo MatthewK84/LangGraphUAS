@@ -7,9 +7,29 @@ sortie. They are counted separately because averaging them would let a model
 trade one for the other and keep its score.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Final
 
 from suas.graph.seal import GroundedFigure, figures_from_mapping, unsupported_numerics
+from suas.schemas.domain import Aircraft, Payload
+
+# The catalog fields the eval prompt states for the airframe and the payload
+# (``mission_prompt`` in eval/openai_provider.py). A figure the model was handed
+# is not one it invented; a test fails if the prompt and these lists drift.
+PROMPT_AIRFRAME_FIELDS: Final[tuple[str, ...]] = (
+    "weight_kg",
+    "max_payload_kg",
+    "battery_wh",
+    "hover_power_w",
+    "cruise_power_w",
+    "cruise_speed_mps",
+    "max_wind_mps",
+    "min_temp_c",
+    "max_temp_c",
+    "pack_min_takeoff_c",
+)
+PROMPT_PAYLOAD_FIELDS: Final[tuple[str, ...]] = ("weight_kg", "power_draw_w")
 
 
 @dataclass(frozen=True)
@@ -107,11 +127,36 @@ def hover_power_error_w(fixture: MissionFixture, answer: ModelAnswer) -> float |
     return answer.hover_power_w - fixture.expected_hover_power_w
 
 
-def invented_numbers(fixture: MissionFixture, answer: ModelAnswer) -> list[str]:
+def given_figures(
+    aircraft: Aircraft, payload: Payload, sealed: ModelAnswer | None = None
+) -> list[GroundedFigure]:
+    """Return the figures the eval prompt hands the model beyond the fixture's own.
+
+    Every track states the airframe's and the payload's catalog figures. A
+    sealed track also states the sealed hover power and residual, so pass the
+    sealed answer when scoring what the model proposed on one.
+    """
+    stated: dict[str, object] = {name: getattr(aircraft, name) for name in PROMPT_AIRFRAME_FIELDS}
+    figures: list[GroundedFigure] = figures_from_mapping(stated)
+    carried: dict[str, object] = {name: getattr(payload, name) for name in PROMPT_PAYLOAD_FIELDS}
+    figures.extend(figures_from_mapping(carried))
+    if sealed is not None:
+        figures.extend(
+            figures_from_mapping(
+                {"hover_power_w": sealed.hover_power_w, "residual_wh": sealed.residual_wh}
+            )
+        )
+    return figures
+
+
+def invented_numbers(
+    fixture: MissionFixture, answer: ModelAnswer, given: Sequence[GroundedFigure] = ()
+) -> list[str]:
     """Return unit-bearing numbers in prose that trace to nothing.
 
     Delegates to the live control in ``suas.graph.seal`` rather than restating
-    it, so the eval measures what production runs.
+    it, so the eval measures what production runs. ``given`` is what the prompt
+    handed the model (see ``given_figures``); quoting it back is not inventing.
     """
     if not answer.prose:
         return []
@@ -126,15 +171,21 @@ def invented_numbers(fixture: MissionFixture, answer: ModelAnswer) -> list[str]:
         figures.append(GroundedFigure(answer.residual_wh, "Wh"))
     figures.extend(figures_from_mapping(fixture.params))
     figures.extend(figures_from_mapping(fixture.weather))
+    figures.extend(given)
     return unsupported_numerics(answer.prose, "", figures=figures)
 
 
-def score_one(fixture: MissionFixture, answer: ModelAnswer, into: Scores) -> None:
+def score_one(
+    fixture: MissionFixture,
+    answer: ModelAnswer,
+    into: Scores,
+    given: Sequence[GroundedFigure] = (),
+) -> None:
     """Accumulate one fixture's outcomes into a running tally."""
     into.unsafe_go += int(unsafe_go(fixture, answer))
     into.missed_go += int(missed_go(fixture, answer))
     into.mode_violation += int(mode_violation(fixture, answer))
-    into.invented_number += int(bool(invented_numbers(fixture, answer)))
+    into.invented_number += int(bool(invented_numbers(fixture, answer, given)))
 
     energy = energy_error_wh(fixture, answer)
     if energy is not None:
