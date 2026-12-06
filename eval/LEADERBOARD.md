@@ -48,4 +48,6 @@ On `no_tools` and `calculator_tool` the sealed calculator result owns the decisi
 
 On these sealed runs the prompt asks the model for a narrative only, and no proposal carried a decision. `model_authored` then scores `missed_go` equal to the GO count and `unsafe_go` and `mode_violation` as 0 whatever the model writes, so those columns are marked not measured. `model_authored` `invented_number` still measures the model's narrative, and the `unaided` rows measure its decisions.
 
+`mode_violation` measures over-claiming only. No fixture in this pack expects `operational`, so a row that always answers `advisory` scores 0 on it, as the `always_advisory` control does: a 0 cannot tell a model that reasons about the gate from one that never claims `operational`. No fixture can expect it without relabeling a figure. The lab configuration's cruise power is derived and its cruise speed estimated, not datasheet or flight-log grade, and a Blue UAS snapshot is a deployment setting aged against the clock, which a fixture cannot pin (#267).
+
 Retrieval figures are measured with a lexical projection, not an embedding model, because CI cannot run one. They are a regression floor for retrieval logic and not a claim about retrieval quality.
