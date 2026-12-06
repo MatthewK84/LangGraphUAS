@@ -42,6 +42,17 @@ on:
         required: false
         default: "1"
         type: string
+      chat_template:
+        description: >-
+          Chat template from eval/templates/ to serve in place of the GGUF's
+          own; none keeps the GGUF's. Mistral needs its tools template on
+          calculator_tool, or the run is refused before scoring.
+        required: false
+        default: none
+        type: choice
+        options:
+          - none
+          - mistral-7b-instruct-v0.3-tools.jinja
 
 permissions:
   contents: read
@@ -53,6 +64,10 @@ jobs:
     # A 61-fixture pack at roughly 45 s per fixture is about 45 minutes per
     # track, and llama.cpp has to be built first. Three repeats needs the room.
     timeout-minutes: 350
+    # One path, read by the server and by the scorer, so the run block records
+    # the template the model was served (#266). Empty when the choice is none.
+    env:
+      SUAS_EVAL_CHAT_TEMPLATE: ${{ inputs.chat_template != 'none' && format('eval/templates/{0}', inputs.chat_template) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,10 +126,15 @@ jobs:
 
       - name: Serve the model
         run: |
+          template_args=()
+          if [ -n "${SUAS_EVAL_CHAT_TEMPLATE}" ]; then
+            template_args=(--chat-template-file "${SUAS_EVAL_CHAT_TEMPLATE}")
+          fi
+          echo "chat template: ${SUAS_EVAL_CHAT_TEMPLATE:-the one in the GGUF}"
           nohup /tmp/llama.cpp/build/bin/llama-server \
             --model /tmp/models/model.gguf \
             --host 127.0.0.1 --port 8080 \
-            --ctx-size 8192 --threads "$(nproc)" \
+            --ctx-size 8192 --threads "$(nproc)" "${template_args[@]}" \
             > /tmp/llama-server.log 2>&1 &
           for _ in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:8080/health > /dev/null 2>&1; then
