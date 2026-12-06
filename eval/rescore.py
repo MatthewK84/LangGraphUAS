@@ -51,6 +51,7 @@ class ReplayProvider:
         self.last_disagreements: list[dict[str, Any]] = []
         self.last_narrative_source: str | None = None
         self.last_ungrounded: list[str] = []
+        self.last_narrative_reason: str | None = None
         self.last_model_answer: ModelAnswer | None = None
 
     def answer(self, fixture: MissionFixture) -> ModelAnswer:
@@ -61,6 +62,7 @@ class ReplayProvider:
         self.last_disagreements = list(case.get("disagreements") or [])
         self.last_narrative_source = case.get("narrative_source")
         self.last_ungrounded = list(case.get("ungrounded_numerics") or [])
+        self.last_narrative_reason = case.get("narrative_reason")
         proposal = case.get("model_answer")
         self.last_model_answer = None if proposal is None else ModelAnswer(**proposal)
         return ModelAnswer(**case["answer"])

@@ -25,6 +25,10 @@ class ReportGenerationError(SuasError):
     """Raised when the language model fails to produce a report."""
 
 
+class ReplyNotParsedError(ReportGenerationError):
+    """Raised when the language model replied, but not with a brief (#265)."""
+
+
 class SeedDataError(SuasError):
     """Raised when reference seed data cannot be loaded."""
 

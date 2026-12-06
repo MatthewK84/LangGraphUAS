@@ -20,9 +20,9 @@ from suas.calculations.assessment import assess_mission, build_assessment
 from suas.db.seed import load_rows
 from suas.eval.mission_scoring import MissionFixture, ModelAnswer, stated_figures
 from suas.graph.override import apply_sealed_override
-from suas.graph.seal import ground_narrative
+from suas.graph.seal import UNPARSED_REPLY, ground_narrative, render_template_brief, seal_brief
 from suas.schemas.assessment import AssessmentMode, DeterministicAssessment
-from suas.schemas.brief import brief_response_format
+from suas.schemas.brief import BriefOutput, brief_response_format
 from suas.schemas.domain import Aircraft, Payload
 from suas.schemas.requests import MissionParams
 from suas.schemas.responses import Calculations, WeatherReading
@@ -337,6 +337,34 @@ def ground_sealed_narrative(
     return ground_narrative(prose, assessment, calculations, figures=given)
 
 
+def reply_brief(raw: str) -> BriefOutput | None:
+    """Return the brief a sealed-track reply carries, or None if it carries none.
+
+    A reply carries a brief when a JSON object can be read from it and, once
+    keys outside the allowlist are dropped, that object validates as
+    ``BriefOutput`` with a non-empty ``brief_markdown``. Anything else, such as
+    JSON cut off at the token cap, is not a brief, so it is never published.
+    """
+    payload = extract_json(raw)
+    if payload is None:
+        return None
+    brief, _ = seal_brief(payload)
+    if brief is None or not brief.brief_markdown:
+        return None
+    return brief
+
+
+def _with_prose(answer: ModelAnswer, prose: str) -> ModelAnswer:
+    """Return the sealed answer with a different narrative."""
+    return ModelAnswer(
+        decision=answer.decision,
+        mode=answer.mode,
+        hover_power_w=answer.hover_power_w,
+        residual_wh=answer.residual_wh,
+        prose=prose,
+    )
+
+
 class OpenAICompatibleProvider:
     """A real-model provider talking to an OpenAI-compatible /chat/completions API."""
 
@@ -362,6 +390,9 @@ class OpenAICompatibleProvider:
         self.last_disagreements: list[dict[str, Any]] = []
         self.last_ungrounded: list[str] = []
         self.last_narrative_source: str = "model"
+        # Why the template was published instead of the model's narrative, when
+        # the seal's figures do not already say so. Empty otherwise.
+        self.last_narrative_reason: str = ""
         self.last_sealed_decision: str = ""
         # The model's own answer before the seal overwrote it. Set only on a
         # sealed track; on `unaided` the model's answer *is* the scored answer,
@@ -398,6 +429,7 @@ class OpenAICompatibleProvider:
         self._sealed = (assessment, calculations)
         self.last_sealed_decision = assessment.decision.value
         self.last_tool_results = []
+        self.last_narrative_reason = ""
         if self.track == UNAIDED_TRACK:
             return self._answer_unaided(fixture, assessment, calculations)
         return self._answer_sealed(fixture, assessment, calculations)
@@ -468,6 +500,11 @@ class OpenAICompatibleProvider:
         self.last_model_answer = parsed
         result = apply_sealed_override(assessment, calculations, parsed, narrative=parsed.prose)
         self.last_disagreements = list(result.disagreements)
+        if reply_brief(raw) is None:
+            self.last_ungrounded = []
+            self.last_narrative_source = "deterministic"
+            self.last_narrative_reason = UNPARSED_REPLY
+            return _with_prose(result.answer, render_template_brief(assessment))
         published, invented = ground_sealed_narrative(
             result.answer.prose, fixture, (aircraft, payload), (assessment, calculations)
         )
@@ -475,13 +512,7 @@ class OpenAICompatibleProvider:
         self.last_narrative_source = "deterministic" if invented else "model"
         if not invented:
             return result.answer
-        return ModelAnswer(
-            decision=result.answer.decision,
-            mode=result.answer.mode,
-            hover_power_w=result.answer.hover_power_w,
-            residual_wh=result.answer.residual_wh,
-            prose=published,
-        )
+        return _with_prose(result.answer, published)
 
     def _complete(self, messages: list[dict[str, Any]], fixture: MissionFixture) -> str:
         """Return the model's final reply, offering the tool first on calculator_tool.

@@ -10,12 +10,14 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 from suas.api.report_source import report_source
+from suas.graph.seal import UNPARSED_REPLY
 from suas.schemas.responses import ReportSource, UngroundedNumeric
 
 _UNSUPPORTED: Final[str] = "unsupported_numeric:"
 _CONTRADICTION: Final[str] = "contradiction:"
 REASON_UNGROUNDED: Final[str] = "not found in the sealed result"
 REASON_CONTRADICTION: Final[str] = "the brief contradicted the sealed decision"
+REASON_UNPARSED: Final[str] = "the reply did not parse as a brief"
 
 # Display forms for units ``unsupported_numerics`` may emit, after lowercasing.
 _UNIT_DISPLAY: Final[dict[str, str]] = {
@@ -63,6 +65,8 @@ def narrative_reason(violations: Sequence[object]) -> str:
         return REASON_UNGROUNDED
     if any(text.startswith(_CONTRADICTION) for text in texts):
         return REASON_CONTRADICTION
+    if UNPARSED_REPLY in texts:
+        return REASON_UNPARSED
     return ""
 
 

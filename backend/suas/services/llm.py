@@ -11,10 +11,10 @@ from typing import Any, Final
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from suas.config import Settings
-from suas.errors import ReportGenerationError
+from suas.errors import ReplyNotParsedError, ReportGenerationError
 from suas.schemas.brief import BriefOutput, brief_response_format
 from suas.schemas.responses import Calculations, WeatherReading
 
@@ -141,11 +141,19 @@ class ReportService:
 
 
 def _narrative_from_response(content: str) -> str:
-    """Return brief_markdown from a structured completion, or the raw text."""
+    """Return brief_markdown from a structured completion.
+
+    A reply that is not a ``BriefOutput`` with brief text is never published,
+    not even after the seal: the seal checks figures and go-language, so a
+    reply cut off at the token cap, with no figure in it, would pass (#265).
+
+    Raises:
+        ReplyNotParsedError: the reply is not a brief.
+    """
     try:
         payload = BriefOutput.model_validate_json(content)
-    except Exception:
-        # The model may still wrap the object in a fence or pad it; the report
-        # node will seal the prose either way.
-        return content
+    except ValidationError as exc:
+        raise ReplyNotParsedError("Reply did not parse as a brief") from exc
+    if not payload.brief_markdown:
+        raise ReplyNotParsedError("Reply carried no brief text")
     return payload.brief_markdown

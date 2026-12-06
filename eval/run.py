@@ -390,6 +390,9 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
         ungrounded = getattr(provider, "last_ungrounded", None)
         if ungrounded:
             case["ungrounded_numerics"] = ungrounded
+        reason = getattr(provider, "last_narrative_reason", None)
+        if reason:
+            case["narrative_reason"] = reason
         proposed = getattr(provider, "last_model_answer", None)
         if proposed is not None:
             model_seen = True
