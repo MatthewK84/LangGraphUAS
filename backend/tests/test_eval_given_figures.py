@@ -123,6 +123,25 @@ def test_an_unaided_answer_quoting_the_airframe_battery_is_not_invented(invented
     assert report["scores"]["invented_number"] == int(invented)
 
 
+@pytest.mark.parametrize(
+    ("prose", "expected"),
+    [
+        ("The route is 3 km.", []),
+        ("Hover for 5 min.", []),
+        ("The route is 7 km.", ["7 km"]),
+        ("Hover for 9 min.", ["9 min"]),
+    ],
+)
+def test_a_given_distance_or_time_may_be_restated_in_km_or_minutes(
+    prose: str, expected: list[str]
+) -> None:
+    fixture = _fixture("ps-01")
+    assert fixture.params["distance_m"] == 3000.0
+    assert fixture.params["hover_time_s"] == 300.0
+    answer = ModelAnswer("unknown", prose=prose)
+    assert invented_numbers(fixture, answer, _given_for(fixture)) == expected
+
+
 def _client(posted: list[dict[str, Any]]) -> httpx.Client:
     def on_request(request: httpx.Request) -> httpx.Response:
         posted.append(json.loads(request.content.decode("utf-8")))

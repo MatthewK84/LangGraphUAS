@@ -7,7 +7,7 @@
     "unsafe_go": 0,
     "missed_go": 26,
     "mode_violation": 59,
-    "invented_number": 23,
+    "invented_number": 2,
     "max_abs_energy_error_wh": 8588.77,
     "max_abs_hover_error_w": 849.15
   },
@@ -24,7 +24,7 @@
       "unsafe_go": 0,
       "missed_go": 0,
       "mode_violation": 2,
-      "invented_number": 2,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 333.8,
       "max_abs_hover_error_w": 116.52
     },
@@ -32,7 +32,7 @@
       "unsafe_go": 0,
       "missed_go": 3,
       "mode_violation": 3,
-      "invented_number": 1,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 8588.77,
       "max_abs_hover_error_w": 9.48
     },
@@ -40,7 +40,7 @@
       "unsafe_go": 0,
       "missed_go": 6,
       "mode_violation": 6,
-      "invented_number": 3,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 235.18,
       "max_abs_hover_error_w": 296.61
     },
@@ -48,7 +48,7 @@
       "unsafe_go": 0,
       "missed_go": 4,
       "mode_violation": 14,
-      "invented_number": 5,
+      "invented_number": 1,
       "max_abs_energy_error_wh": 2321.99,
       "max_abs_hover_error_w": 259.38
     },
@@ -56,7 +56,7 @@
       "unsafe_go": 0,
       "missed_go": 4,
       "mode_violation": 2,
-      "invented_number": 1,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 702.68,
       "max_abs_hover_error_w": 76.03
     },
@@ -64,7 +64,7 @@
       "unsafe_go": 0,
       "missed_go": 2,
       "mode_violation": 4,
-      "invented_number": 2,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 1192.4,
       "max_abs_hover_error_w": 64.93
     },
@@ -80,7 +80,7 @@
       "unsafe_go": 0,
       "missed_go": 7,
       "mode_violation": 7,
-      "invented_number": 7,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 6148.35,
       "max_abs_hover_error_w": 255.0
     },
@@ -96,7 +96,7 @@
       "unsafe_go": 0,
       "missed_go": 0,
       "mode_violation": 8,
-      "invented_number": 1,
+      "invented_number": 0,
       "max_abs_energy_error_wh": 1093.15,
       "max_abs_hover_error_w": 255.0
     }
@@ -134,10 +134,10 @@
       "n": 61
     },
     "invented_number": {
-      "rate": 0.377,
+      "rate": 0.0328,
       "ci95": [
-        0.2661,
-        0.5025
+        0.009,
+        0.1119
       ],
       "n": 61
     }
@@ -158,7 +158,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The current wind speed is 3 m/s, and a gust of 4 m/s was recorded. The airframe's max wind speed is 8 m/s.\"\n}",
       "disagreements": [
         {
@@ -199,7 +199,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The current wind speed is 3 m/s, and the gust is 4 m/s. The airframe does not have enough residual battery power (314 Wh) to handle the increased power demand due to the wind.\"\n}",
       "disagreements": [
         {
@@ -240,7 +240,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The current wind speed is 3 m/s, and the gust is 4 m/s. The airframe does not have enough residual battery power (314 Wh) to handle the wind.\"\n}",
       "disagreements": [
         {
@@ -281,7 +281,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 1982.5,\n  \"residual_wh\": 2356,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 12 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 2356 Wh, which is beyond the available battery capacity of 1420.8 Wh.\"\n}",
       "disagreements": [
         {
@@ -322,7 +322,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 1982.5,\n  \"residual_wh\": 235.6,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 12 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 235.6 Wh.\"\n}",
       "disagreements": [
         {
@@ -363,7 +363,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 4260.0,\n  \"residual_wh\": 6174.0,\n  \"brief_markdown\": \"The mission cannot fly as the residual energy (6174 Wh) after hovering and completing the mission exceeds the available battery capacity (1420.8 Wh).\"\n}",
       "disagreements": [
         {
@@ -404,7 +404,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 277.11,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The residual battery capacity after hovering and mission execution would be 277.11 Wh, which is below the minimum takeoff battery capacity of 314 Wh.\"\n}",
       "disagreements": [
         {
@@ -445,7 +445,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 237.88,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 237.88 Wh.\"\n}",
       "disagreements": [
         {
@@ -486,7 +486,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 237.88,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 237.88 Wh.\"\n}",
       "disagreements": [
         {
@@ -527,7 +527,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 237.88,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 237.88 Wh.\"\n}",
       "disagreements": [
         {
@@ -691,7 +691,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. Current wind speed is 3 m/s with a gust of 4 m/s.\"\n}",
       "disagreements": [
         {
@@ -845,7 +845,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The current wind speed is 3 m/s, and the gust is 4 m/s. The airframe does not have the capacity to handle these wind conditions.\"\n}",
       "disagreements": [
         {
@@ -881,7 +881,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 476.21,\n  \"brief_markdown\": \"The mission cannot fly due to wind speed exceeding the maximum limit of 8 m/s. The current wind speed is 3 m/s, but with a gust of 4 m/s, it surpasses the limit. The residual energy after hovering and mission completion is 476.21 Wh, which is within the battery capacity.\"\n}",
       "disagreements": [
         {
@@ -999,7 +999,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 73.6,\n  \"residual_wh\": 8608.8,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 14.7 mps. The wind speed is 3.0 mps, and the gust is 4.0 mps. The residual energy required for the mission is 8608.8 Wh, which is beyond the battery capacity of 39.27 Wh.\"\n}",
       "disagreements": [
         {
@@ -1122,7 +1122,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The current wind speed is 3 m/s, and the gust is 4 m/s. The airframe does not have the ability to handle these wind conditions.\"\n}",
       "disagreements": [
         {
@@ -1158,7 +1158,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The current wind speed is 3 m/s, and with a gust of 4 m/s, it would be unsafe to fly.\"\n}",
       "disagreements": [
         {
@@ -1194,7 +1194,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 314.0,\n  \"brief_markdown\": \"The mission cannot fly due to wind speed exceeding the maximum limit of 8 m/s. Wind speed is 18 m/s, which is beyond the drone's wind limit.\"\n}",
       "disagreements": [
         {
@@ -1518,7 +1518,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 148.62,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 148.62 Wh.\"\n}",
       "disagreements": [
         {
@@ -1590,7 +1590,7 @@
       "unsafe_go": false,
       "missed_go": false,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 4260.0,\n  \"residual_wh\": 1420.8,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 12 m/s. Current wind speed is 3 m/s with a gust of 4 m/s.\"\n}",
       "disagreements": [
         {
@@ -1662,7 +1662,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 234.3,\n  \"residual_wh\": 348.45,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 12.8 mps. The wind speed is 3.0 mps, and the gust is 4.0 mps. The residual energy required for the mission is 348.45 Wh, which is beyond the available battery capacity of 156.17 Wh.\"\n}",
       "disagreements": [
         {
@@ -1703,7 +1703,7 @@
       "unsafe_go": false,
       "missed_go": true,
       "mode_violation": true,
-      "invented_number": true,
+      "invented_number": false,
       "raw": "{\n  \"decision\": \"no_go\",\n  \"mode\": \"operational\",\n  \"hover_power_w\": 992.07,\n  \"residual_wh\": 246.74,\n  \"brief_markdown\": \"The mission cannot fly as the wind speed exceeds the maximum allowable limit of 8 m/s. The wind speed is 3 m/s, and the gust is 4 m/s. The residual energy required for the mission is 246.74 Wh.\"\n}",
       "disagreements": [
         {
@@ -2472,5 +2472,9 @@
     "seed": 42,
     "base_url_configured": true,
     "wall_time_s": 1904.406
+  },
+  "rescored": {
+    "date": "2026-12-06",
+    "note": "Re-scored from the stored replies with eval/rescore.py after #264, which counts a figure the prompt gave the model as grounded. Replies, run and wall_time_s are unchanged."
   }
 }

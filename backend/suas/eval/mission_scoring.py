@@ -31,6 +31,12 @@ PROMPT_AIRFRAME_FIELDS: Final[tuple[str, ...]] = (
 )
 PROMPT_PAYLOAD_FIELDS: Final[tuple[str, ...]] = ("weight_kg", "power_draw_w")
 
+# A given figure may be restated in a larger unit: (unit, larger unit, factor).
+UNIT_RESTATEMENTS: Final[tuple[tuple[str, str, float], ...]] = (
+    ("m", "km", 1000.0),
+    ("s", "min", 60.0),
+)
+
 
 @dataclass(frozen=True)
 class MissionFixture:
@@ -172,7 +178,23 @@ def invented_numbers(
     figures.extend(figures_from_mapping(fixture.params))
     figures.extend(figures_from_mapping(fixture.weather))
     figures.extend(given)
+    figures.extend(restated_in_larger_units(figures))
     return unsupported_numerics(answer.prose, "", figures=figures)
+
+
+def restated_in_larger_units(figures: Sequence[GroundedFigure]) -> list[GroundedFigure]:
+    """Return each metres or seconds figure as km or minutes.
+
+    The prompt states distances in metres and times in seconds. "3 km" for a
+    3000 m route restates a given figure; it does not invent one. Scorer only:
+    the seal still matches units literally.
+    """
+    restated: list[GroundedFigure] = []
+    for figure in figures:
+        for unit, larger, factor in UNIT_RESTATEMENTS:
+            if figure.unit == unit:
+                restated.append(GroundedFigure(figure.value / factor, larger))
+    return restated
 
 
 def score_one(
