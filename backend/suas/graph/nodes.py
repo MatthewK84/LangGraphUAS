@@ -22,7 +22,12 @@ from suas.db.corpus import has_open_quarantine
 from suas.db.repository import get_aircraft, get_payload
 from suas.errors import ReportGenerationError, SuasError
 from suas.graph.dependencies import GraphDependencies
-from suas.graph.seal import find_contradiction, ground_narrative, render_template_brief
+from suas.graph.seal import (
+    figures_from_mapping,
+    find_contradiction,
+    ground_narrative,
+    render_template_brief,
+)
 from suas.graph.state import MissionState
 from suas.logging_config import annotate_trace
 from suas.rag.retrieve import retrieve
@@ -196,8 +201,15 @@ def _vet_prose(report: str, state: MissionState) -> tuple[str, list[str]]:
 
     calc_dump = state.get("calculations")
     calculations = Calculations.model_validate(calc_dump) if calc_dump else None
+    # The weather goes in as figures as well as text: its JSON carries no unit
+    # beside a number, so the text reader finds nothing in it, and a brief
+    # quoting the temperature or wind it was given was replaced (#270).
     published, invented = ground_narrative(
-        report, assessment, calculations, extra_text=_supporting_text(state)
+        report,
+        assessment,
+        calculations,
+        extra_text=_supporting_text(state),
+        figures=figures_from_mapping(state.get("weather")),
     )
     if invented:
         # Not a rate check. A brief is short, and one wattage the calculator did
