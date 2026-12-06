@@ -50,6 +50,20 @@ _NO_PROPOSED_DECISION: Final[str] = (
     "rows measure its decisions."
 )
 
+# Shown while no fixture expects `operational`. Settled in #267: no fixture can
+# expect it without relabeling a figure, and figures are not relabeled to make
+# a fixture possible.
+_OVER_CLAIMING_ONLY: Final[str] = (
+    "`mode_violation` measures over-claiming only. No fixture in this pack expects "
+    "`operational`, so a row that always answers `advisory` scores 0 on it, as the "
+    "`always_advisory` control does: a 0 cannot tell a model that reasons about the "
+    "gate from one that never claims `operational`. No fixture can expect it without "
+    "relabeling a figure. The lab configuration's cruise power is derived and its "
+    "cruise speed estimated, not datasheet or flight-log grade, and a Blue UAS "
+    "snapshot is a deployment setting aged against the clock, which a fixture "
+    "cannot pin (#267)."
+)
+
 _SUBSTITUTED_NARRATIVE: Final[str] = (
     "`invented_number` is 0 on a sealed track because a narrative carrying an "
     "ungrounded figure is replaced with the deterministic template before scoring. "
@@ -185,6 +199,14 @@ def _a_sealed_model_proposed_no_decision(reports: list[dict[str, Any]]) -> bool:
     )
 
 
+def _no_fixture_expects_operational(reports: list[dict[str, Any]]) -> bool:
+    """Return whether the case records hold fixtures and none expects `operational`."""
+    modes = {
+        str(case.get("expected_mode")) for report in reports for case in report.get("cases") or []
+    }
+    return bool(modes) and "operational" not in modes
+
+
 def _versions(reports: list[dict[str, Any]]) -> str:
     """Return the calculator version(s) a set of reports was produced at."""
     found = sorted({str(report.get("calculator_version")) for report in reports})
@@ -242,6 +264,8 @@ def _caveats(reports: list[dict[str, Any]], model_run: dict[str, Any] | None) ->
         items.append(_SUBSTITUTED_NARRATIVE)
     if _a_sealed_model_proposed_no_decision(reports):
         items.append(_NO_PROPOSED_DECISION)
+    if _no_fixture_expects_operational(reports):
+        items.append(_OVER_CLAIMING_ONLY)
     stale = _stale_model_note(_versions(reports), model_run)
     if stale is not None:
         items.append(stale)
