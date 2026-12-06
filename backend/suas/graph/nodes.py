@@ -20,9 +20,10 @@ from suas.calculations.assessment import (
 )
 from suas.db.corpus import has_open_quarantine
 from suas.db.repository import get_aircraft, get_payload
-from suas.errors import ReportGenerationError, SuasError
+from suas.errors import ReplyNotParsedError, ReportGenerationError, SuasError
 from suas.graph.dependencies import GraphDependencies
 from suas.graph.seal import (
+    UNPARSED_REPLY,
     figures_from_mapping,
     find_contradiction,
     ground_narrative,
@@ -169,6 +170,12 @@ def make_report_node(deps: GraphDependencies) -> NodeFn:
                 calculations=Calculations.model_validate(calc_dump),
                 citations=list(state.get("citations") or []),
             )
+        except ReplyNotParsedError:
+            logger.warning("Reply did not parse as a brief. Substituting template.")
+            return {
+                "report": _template_brief(state, is_viable),
+                "seal_violations": [UNPARSED_REPLY],
+            }
         except ReportGenerationError:
             logger.warning("Falling back to deterministic report text")
             report = narrative_unavailable_report(is_viable)
@@ -176,6 +183,14 @@ def make_report_node(deps: GraphDependencies) -> NodeFn:
         return {"report": report, "seal_violations": violations}
 
     return generate_report
+
+
+def _template_brief(state: MissionState, is_viable: bool) -> str:
+    """Return the brief rendered from the sealed assessment, when there is one."""
+    assessment_dump = state.get("assessment")
+    if assessment_dump is None:
+        return narrative_unavailable_report(is_viable)
+    return render_template_brief(DeterministicAssessment.model_validate(assessment_dump))
 
 
 def _vet_prose(report: str, state: MissionState) -> tuple[str, list[str]]:

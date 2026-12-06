@@ -29,6 +29,11 @@ from suas.schemas.responses import Calculations
 # refactor that quietly adds a seventh key is the one worth catching.
 REPORT_NODE_WRITABLE: Final[frozenset[str]] = frozenset({"report", "seal_violations"})
 
+# The seal violation recorded when a reply carried no brief, so the template
+# was published in its place (#265). It has no detail: the reply itself is the
+# thing that could not be trusted, and it is not shown.
+UNPARSED_REPLY: Final[str] = "unparsed_reply"
+
 # The only keys a brief may contribute. Anything else is dropped.
 BRIEF_FIELDS: Final[frozenset[str]] = frozenset(BriefOutput.model_fields)
 

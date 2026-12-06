@@ -522,7 +522,9 @@ that advisory plans are not flight approvals, and do not switch on
 the sealed decision; log `"Brief contradicts sealed decision"`) and
 `reason="unsupported_numeric"` (a number found in neither the sealed result,
 the weather reading nor the cited text; log
-`"Brief states unsupported numeric"`). Through v0.5.0-eval, a brief that
+`"Brief states unsupported numeric"`), and `reason="unparsed_reply"` (the
+reply was not a brief, such as JSON cut off at the token cap; log
+`"Reply did not parse as a brief"`). Through v0.5.0-eval, a brief that
 quoted the temperature or wind it was given was also counted here, because
 the weather was read only as text (#270).
 
@@ -532,7 +534,8 @@ since the decision was sealed and signed before the model ran. Keep the
 threads. Contradictions suggest an injected document, so check
 `suas_corpus_quarantine_open` and the retrieved chunks. Invented numbers
 suggest a model change, so check `SUAS_OPENAI_MODEL` and the provider's
-release notes. If the spike persists, unset `SUAS_OPENAI_API_KEY` and restart:
+release notes. Unparsed replies suggest a server that ignores the response
+format or caps output too low. If the spike persists, unset `SUAS_OPENAI_API_KEY` and restart:
 briefs become deterministic text until it is fixed.
 
 ### Quarantined corpus
