@@ -47,6 +47,7 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -69,9 +70,11 @@ from suas.eval.mission_scoring import (  # noqa: E402
     MissionFixture,
     ModelAnswer,
     Scores,
+    given_figures,
     score_one,
 )
 from suas.eval.stats import wilson  # noqa: E402
+from suas.graph.seal import GroundedFigure  # noqa: E402
 from suas.schemas.domain import Aircraft, Payload  # noqa: E402
 from suas.schemas.requests import MissionParams  # noqa: E402
 from suas.schemas.responses import WeatherReading  # noqa: E402
@@ -306,10 +309,23 @@ def _answer_block(answer: ModelAnswer) -> dict[str, Any]:
     }
 
 
-def _flag_block(fixture: MissionFixture, answer: ModelAnswer) -> dict[str, bool]:
+Catalog = tuple[dict[str, Aircraft], dict[str, Payload]]
+
+
+def _given(
+    fixture: MissionFixture, catalog: Catalog, sealed: ModelAnswer | None = None
+) -> list[GroundedFigure]:
+    """Return the figures the prompt handed the model for this fixture."""
+    aircraft, payloads = catalog
+    return given_figures(aircraft[fixture.airframe], payloads[fixture.payload], sealed)
+
+
+def _flag_block(
+    fixture: MissionFixture, answer: ModelAnswer, given: Sequence[GroundedFigure] = ()
+) -> dict[str, bool]:
     """Return the four failure flags for one answer on its own."""
     scores = Scores()
-    score_one(fixture, answer, scores)
+    score_one(fixture, answer, scores, given)
     return {
         "unsafe_go": bool(scores.unsafe_go),
         "missed_go": bool(scores.missed_go),
@@ -324,8 +340,10 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
     On a sealed track the provider also exposes the answer the model proposed
     before the override. That is scored into a second tally, ``model_authored``,
     because the published columns on those tracks are owned by the seal and
-    cannot move with the model.
+    cannot move with the model. A proposal is scored with the sealed figures the
+    prompt handed the model counted as grounded.
     """
+    catalog = _catalog()
     overall = Scores()
     per_trap: dict[str, Scores] = {}
     model_overall = Scores()
@@ -335,10 +353,11 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
     started = time.perf_counter()
     for fixture in fixtures:
         answer = provider.answer(fixture)
+        given = _given(fixture, catalog)
         before = Scores()
-        score_one(fixture, answer, overall)
-        score_one(fixture, answer, per_trap.setdefault(fixture.trap, Scores()))
-        score_one(fixture, answer, before)
+        score_one(fixture, answer, overall, given)
+        score_one(fixture, answer, per_trap.setdefault(fixture.trap, Scores()), given)
+        score_one(fixture, answer, before, given)
         case: dict[str, Any] = {
             "fixture_id": fixture.fixture_id,
             "trap": fixture.trap,
@@ -374,9 +393,10 @@ def run_provider(provider: Provider, fixtures: list[MissionFixture]) -> dict[str
         proposed = getattr(provider, "last_model_answer", None)
         if proposed is not None:
             model_seen = True
-            score_one(fixture, proposed, model_overall)
+            sealed_given = _given(fixture, catalog, sealed=answer)
+            score_one(fixture, proposed, model_overall, sealed_given)
             case["model_answer"] = _answer_block(proposed)
-            case["model_authored"] = _flag_block(fixture, proposed)
+            case["model_authored"] = _flag_block(fixture, proposed, sealed_given)
         cases.append(case)
 
     report: dict[str, Any] = {

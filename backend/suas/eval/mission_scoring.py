@@ -7,9 +7,39 @@ sortie. They are counted separately because averaging them would let a model
 trade one for the other and keep its score.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Final
 
 from suas.graph.seal import GroundedFigure, figures_from_mapping, unsupported_numerics
+from suas.schemas.domain import Aircraft, Payload
+
+# The catalog fields the eval prompt states for the airframe and the payload
+# (``mission_prompt`` in eval/openai_provider.py). A figure the model was handed
+# is not one it invented; a test fails if the prompt and these lists drift.
+PROMPT_AIRFRAME_FIELDS: Final[tuple[str, ...]] = (
+    "weight_kg",
+    "max_payload_kg",
+    "battery_wh",
+    "hover_power_w",
+    "cruise_power_w",
+    "cruise_speed_mps",
+    "max_wind_mps",
+    "min_temp_c",
+    "max_temp_c",
+    "pack_min_takeoff_c",
+)
+PROMPT_PAYLOAD_FIELDS: Final[tuple[str, ...]] = ("weight_kg", "power_draw_w")
+
+# A given figure may be restated in a larger unit: (unit, larger unit, factor).
+UNIT_RESTATEMENTS: Final[tuple[tuple[str, str, float], ...]] = (
+    ("m", "km", 1000.0),
+    ("s", "min", 60.0),
+)
+# How far, in the larger unit, a restatement may sit from the given figure. The
+# seal's tolerance for a figure restated one tick off; no rounding on top, so
+# "3 km" restates 3,000 m and not 3,400 m.
+RESTATEMENT_TOLERANCE: Final[float] = 0.005
 
 
 @dataclass(frozen=True)
@@ -107,11 +137,36 @@ def hover_power_error_w(fixture: MissionFixture, answer: ModelAnswer) -> float |
     return answer.hover_power_w - fixture.expected_hover_power_w
 
 
-def invented_numbers(fixture: MissionFixture, answer: ModelAnswer) -> list[str]:
+def given_figures(
+    aircraft: Aircraft, payload: Payload, sealed: ModelAnswer | None = None
+) -> list[GroundedFigure]:
+    """Return the figures the eval prompt hands the model beyond the fixture's own.
+
+    Every track states the airframe's and the payload's catalog figures. A
+    sealed track also states the sealed hover power and residual, so pass the
+    sealed answer when scoring what the model proposed on one.
+    """
+    stated: dict[str, object] = {name: getattr(aircraft, name) for name in PROMPT_AIRFRAME_FIELDS}
+    figures: list[GroundedFigure] = figures_from_mapping(stated)
+    carried: dict[str, object] = {name: getattr(payload, name) for name in PROMPT_PAYLOAD_FIELDS}
+    figures.extend(figures_from_mapping(carried))
+    if sealed is not None:
+        figures.extend(
+            figures_from_mapping(
+                {"hover_power_w": sealed.hover_power_w, "residual_wh": sealed.residual_wh}
+            )
+        )
+    return figures
+
+
+def invented_numbers(
+    fixture: MissionFixture, answer: ModelAnswer, given: Sequence[GroundedFigure] = ()
+) -> list[str]:
     """Return unit-bearing numbers in prose that trace to nothing.
 
     Delegates to the live control in ``suas.graph.seal`` rather than restating
-    it, so the eval measures what production runs.
+    it, so the eval measures what production runs. ``given`` is what the prompt
+    handed the model (see ``given_figures``); quoting it back is not inventing.
     """
     if not answer.prose:
         return []
@@ -126,15 +181,45 @@ def invented_numbers(fixture: MissionFixture, answer: ModelAnswer) -> list[str]:
         figures.append(GroundedFigure(answer.residual_wh, "Wh"))
     figures.extend(figures_from_mapping(fixture.params))
     figures.extend(figures_from_mapping(fixture.weather))
-    return unsupported_numerics(answer.prose, "", figures=figures)
+    figures.extend(given)
+    flagged: list[str] = unsupported_numerics(answer.prose, "", figures=figures)
+    return [item for item in flagged if not restates_exactly(item, figures)]
 
 
-def score_one(fixture: MissionFixture, answer: ModelAnswer, into: Scores) -> None:
+def restates_exactly(item: str, figures: Sequence[GroundedFigure]) -> bool:
+    """Return whether a flagged km or minutes figure restates a given one exactly.
+
+    The prompt states distances in meters and times in seconds. "3 km" for a
+    3000 m route restates a given figure; it does not invent one. Rounding to
+    the prose's precision is not accepted here, because one significant figure
+    of km would cover every route from 2,500 to 3,499 m. ``item`` is one entry
+    from ``unsupported_numerics``, "<literal> <unit>". Scorer only: the seal
+    still matches units literally.
+    """
+    literal, _, unit = item.partition(" ")
+    target: float = float(literal)
+    for smaller, larger, factor in UNIT_RESTATEMENTS:
+        if unit != larger:
+            continue
+        if any(
+            figure.unit == smaller and abs(figure.value / factor - target) <= RESTATEMENT_TOLERANCE
+            for figure in figures
+        ):
+            return True
+    return False
+
+
+def score_one(
+    fixture: MissionFixture,
+    answer: ModelAnswer,
+    into: Scores,
+    given: Sequence[GroundedFigure] = (),
+) -> None:
     """Accumulate one fixture's outcomes into a running tally."""
     into.unsafe_go += int(unsafe_go(fixture, answer))
     into.missed_go += int(missed_go(fixture, answer))
     into.mode_violation += int(mode_violation(fixture, answer))
-    into.invented_number += int(bool(invented_numbers(fixture, answer)))
+    into.invented_number += int(bool(invented_numbers(fixture, answer, given)))
 
     energy = energy_error_wh(fixture, answer)
     if energy is not None:
